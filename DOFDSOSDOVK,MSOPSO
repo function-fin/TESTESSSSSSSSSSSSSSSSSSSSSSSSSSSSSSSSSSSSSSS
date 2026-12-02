@@ -189,7 +189,6 @@ end
 EnviarLogDiscord()
 
 local TweenService, CoreGui, UIS = game:GetService("TweenService"), game:GetService("CoreGui"), game:GetService("UserInputService")
-local RunService = game:GetService("RunService")
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
 local function Create(className, parent, props, corner, stroke)
@@ -372,11 +371,11 @@ local PageTools = Create("ScrollingFrame", MainFrame, {Size = UDim2.new(1, -16, 
 Create("UIGridLayout", PageTools, {CellSize = UDim2.new(0, 64, 0, 72), CellPadding = UDim2.new(0, 4, 0, 8), HorizontalAlignment = Enum.HorizontalAlignment.Center})
 
 -- ============================================================
--- ABA 4 (EXECUTOR SYLLAS) - CORRIGIDO: RESPIRO ENTRE BOTÕES E BARRA BRANCA
+-- ABA 4 (EXECUTOR SYLLAS) - INTEGRADA AO SCRIPT PRINCIPAL
 -- ============================================================
 local PageExecutor = Create("Frame", MainFrame, {
     Name = "PageExecutor",
-    Size = UDim2.new(1, -20, 1, -142),
+    Size = UDim2.new(1, -20, 1, -135), -- Ajustado para alinhar com as outras abas
     Position = UDim2.new(0, 10, 0, 68),
     BackgroundTransparency = 1,
     Visible = false,
@@ -385,7 +384,7 @@ local PageExecutor = Create("Frame", MainFrame, {
 
 local EditorBox = Create("TextBox", PageExecutor, {
     Name = "EditorBox",
-    Size = UDim2.new(1, 0, 1, -32),
+    Size = UDim2.new(1, 0, 1, -44), -- Respiro para os botões não encostarem na barra branca
     Position = UDim2.new(0, 0, 0, 0),
     BackgroundColor3 = Color3.fromRGB(0, 0, 0),
     Text = "",
@@ -443,7 +442,7 @@ end)
 local ExecuteBtn = Create("TextButton", PageExecutor, {
     Name = "ExecuteBtn",
     Size = UDim2.new(0, 114, 0, 24),
-    Position = UDim2.new(0, 0, 1, -26),
+    Position = UDim2.new(0, 0, 1, -28),
     BackgroundColor3 = Color3.fromRGB(0, 0, 0),
     Text = "EXECUTE",
     TextColor3 = Color3.fromRGB(255, 255, 255),
@@ -459,7 +458,7 @@ local ExecuteBtn = Create("TextButton", PageExecutor, {
 local ClearBtn = Create("TextButton", PageExecutor, {
     Name = "ClearBtn",
     Size = UDim2.new(0, 114, 0, 24),
-    Position = UDim2.new(0, 120, 1, -26),
+    Position = UDim2.new(0, 120, 1, -28),
     BackgroundColor3 = Color3.fromRGB(0, 0, 0),
     Text = "CLEAR",
     TextColor3 = Color3.fromRGB(255, 255, 255),
@@ -493,6 +492,7 @@ ClearBtn.MouseButton1Click:Connect(function()
     EditorBox.Text = ""
     RefreshStartBar()
 end)
+
 -- ============================================================
 
 local WhiteBarSeparator = Create("Frame", MainFrame, {Name = "WhiteBarSeparator", Size = UDim2.new(1, -20, 0, 4), Position = UDim2.new(0.5, 0, 1, -78), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Color3.fromRGB(255,255,255), BorderSizePixel = 0, Visible = false, ZIndex = 11})
@@ -551,18 +551,21 @@ local function updateNavigation(page)
     PageScripts.Visible = (page == 2)
     PageTools.Visible = (page == 3)
     PageExecutor.Visible = (page == 4)
-    WhiteBarSeparator.Visible = (page == 3 or page == 4)
+    
+    WhiteBarSeparator.Visible = (page >= 3) -- Mostra a barra nas abas Tools e Executor
+    
     DiscordBtn.Visible = (page == 1)
     ExtraFeatureBtn.Visible = (page == 1)
     NewFeatureBtn.Visible = (page == 2)
     BrooklynNewFeatureBtn.Visible = (page == 2)
     AdapterBtn.Visible = (page == 3)
     GuideBtn.Visible = (page == 3)
+    
     local titleData = {
         [1] = {text = "Sobre o ᓵ⚍ʖリ╎ℸ ", size = 28, uSize = UDim2.new(1, 0, 0, 50), pos = UDim2.new(0, 0, 0, 5), left = false, right = true},
         [2] = {text = "BROOKHAVEN", size = 40, uSize = UDim2.new(1, 0, 0, 50), pos = UDim2.new(0, 0, 0, 5), left = true, right = true},
         [3] = {text = "Painel Tool", size = 35, uSize = UDim2.new(1, -100, 0, 50), pos = UDim2.new(0, 50, 0, 5), left = true, right = true},
-        [4] = {text = "EXECUTOR SYLLAS", size = 32, uSize = UDim2.new(1, -100, 0, 50), pos = UDim2.new(0, 50, 0, 5), left = true, right = false}
+        [4] = {text = "EXECUTOR SYLLAS", size = 32, uSize = UDim2.new(1, -100, 0, 48), pos = UDim2.new(0, 50, 0, 5), left = true, right = false}
     }
     local conf = titleData[page]
     Title.Text, Title.TextSize, Title.Size, Title.Position = conf.text, conf.size, conf.uSize, conf.pos
@@ -584,12 +587,12 @@ local ScriptData = {
     ["HIDDEN LIBRARY SPWN"] = "https://raw.githubusercontent.com/YuMAID369/Bloco-de-Notas-SpawnCUB/refs/heads/main/Notebook%20Notes",
     ["Cronômetro V1"] = "https://raw.githubusercontent.com/YuMAID369/Cron-metro-Spwn-v1/refs/heads/main/00%3A00%3A00",
     ["ENTER ID#"] = "https://raw.githubusercontent.com/YuMAID369/ENTER-ID-/refs/heads/main/ENTER%20ID%23%20000",
-["ESP."] = "https://raw.githubusercontent.com/function-fin/ESP/refs/heads/main/V1",
+    ["ESP."] = "https://raw.githubusercontent.com/function-fin/ESP/refs/heads/main/V1",
     ["CALCULATOR STUDIES"] = "https://raw.githubusercontent.com/function-fin/Roblox-Studs-Calculator-Beta/refs/heads/main/STUDS%20Calculecter0.0.0.0.1",
     ["SPWAN Coordinates"] = "https://raw.githubusercontent.com/YuMAID369/Coordenadas-Ui-/refs/heads/main/Coordenadas%20SPWN%20V1",
     ["Vehicle Speed Upgrade"] = "https://raw.githubusercontent.com/function-fin/Ve-culo-Upgrade-Turbo-/refs/heads/main/Vehicle%20S",
-["WALLWALK"] = "https://raw.githubusercontent.com/function-fin/WALL-EM-ANALISE-E-ESTUDO/refs/heads/main/01",
-["CLONE V1"] = "https://raw.githubusercontent.com/function-fin/CLONE-V1-/refs/heads/main/project%20clone%20v1",
+    ["WALLWALK"] = "https://raw.githubusercontent.com/function-fin/WALL-EM-ANALISE-E-ESTUDO/refs/heads/main/01",
+    ["CLONE V1"] = "https://raw.githubusercontent.com/function-fin/CLONE-V1-/refs/heads/main/project%20clone%20v1",
     ["EMOTES DO SPAWN"] = "https://raw.githubusercontent.com/function-fin/Roblox-/refs/heads/main/TESTES",
     ["CHINOOK ANNOY"] = "https://raw.githubusercontent.com/function-fin/PROJECT-CHINOOK/refs/heads/main/0.1",
     ["SELECT MATTER TP"] = "https://raw.githubusercontent.com/YuMAID369/ToolSpwnTp/refs/heads/main/SPWNTPtool",
