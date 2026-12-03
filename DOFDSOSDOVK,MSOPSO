@@ -240,7 +240,6 @@ local OpenBtn = Create("ImageButton", ScreenGui, {
     ImageTransparency = 0, Visible = true, ZIndex = 500
 })
 
--- Janela Principal com acabamento limpo (borda contínua 1.5px)
 local MainFrame = Create("Frame", ScreenGui, {
     Name = "MainFrame", AnchorPoint = Vector2.new(0.5, 0.5),
     Position = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0, 420, 0, 310),
@@ -272,53 +271,52 @@ UIS.InputEnded:Connect(function(input)
     end 
 end)
 
--- Cabeçalho refinado (linha divisória limpa de 2px)
-local HeaderBar = Create("Frame", MainFrame, {Size = UDim2.new(1, 0, 0, 56), BackgroundTransparency = 1, ZIndex = 11})
+local HeaderBar = Create("Frame", MainFrame, {Size = UDim2.new(1, 0, 0, 62), BackgroundTransparency = 1, ZIndex = 11})
 local Title = Create("TextLabel", HeaderBar, {
-    Size = UDim2.new(1, -104, 0, 42), Position = UDim2.new(0.5, 0, 0, 6), AnchorPoint = Vector2.new(0.5, 0),
+    Size = UDim2.new(1, 0, 0, 48), Position = UDim2.new(0, 0, 0, 5),
     BackgroundTransparency = 1, Text = "Sobre o ᓵ⚍ʖリ╎ℸ ",
-    TextColor3 = Color3.fromRGB(255,255,255), TextSize = 25, Font = Enum.Font.Arcade,
+    TextColor3 = Color3.fromRGB(255,255,255), TextSize = 28, Font = Enum.Font.Arcade,
     TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Center, ZIndex = 11
 })
 Create("Frame", HeaderBar, {
-    Name = "WhiteSeparator", Size = UDim2.new(1, -24, 0, 2),
-    Position = UDim2.new(0.5, 0, 0, 52), AnchorPoint = Vector2.new(0.5, 0),
+    Name = "WhiteSeparator", Size = UDim2.new(1, -20, 0, 3),
+    Position = UDim2.new(0.5, 0, 0, 56), AnchorPoint = Vector2.new(0.5, 0),
     BackgroundColor3 = Color3.fromRGB(255,255,255), BorderSizePixel = 0, ZIndex = 11
 })
 
 local LeftBtn = Create("TextButton", HeaderBar, {
-    Size = UDim2.new(0, 32, 0, 30), Position = UDim2.new(0, 12, 0, 12),
+    Size = UDim2.new(0, 36, 0, 34), Position = UDim2.new(0, 10, 0, 12),
     BackgroundColor3 = Color3.fromRGB(255,255,255), Text = "<",
-    TextColor3 = Color3.fromRGB(0,0,0), TextSize = 22, Font = Enum.Font.Arcade, Visible = false, ZIndex = 12
-}, 5)
+    TextColor3 = Color3.fromRGB(0,0,0), TextSize = 24, Font = Enum.Font.Arcade, Visible = false, ZIndex = 12
+}, 6)
 local RightBtn = Create("TextButton", HeaderBar, {
-    Size = UDim2.new(0, 32, 0, 30), Position = UDim2.new(1, -44, 0, 12),
+    Size = UDim2.new(0, 36, 0, 34), Position = UDim2.new(1, -46, 0, 12),
     BackgroundColor3 = Color3.fromRGB(255,255,255), Text = ">",
-    TextColor3 = Color3.fromRGB(0,0,0), TextSize = 22, Font = Enum.Font.Arcade, ZIndex = 12
-}, 5)
+    TextColor3 = Color3.fromRGB(0,0,0), TextSize = 24, Font = Enum.Font.Arcade, ZIndex = 12
+}, 6)
 
--- Aba 1: Sobre (rolagem branca afastada dos cards e textos)
+-- Aba 1: Sobre
 local PageAbout = Create("ScrollingFrame", MainFrame, {
-    Size = UDim2.new(1, -24, 1, -118), Position = UDim2.new(0, 12, 0, 60),
+    Size = UDim2.new(1, -20, 1, -132), Position = UDim2.new(0, 10, 0, 64),
     BackgroundTransparency = 1, BorderSizePixel = 0,
-    CanvasSize = UDim2.new(0, 0, 0, 770),
+    CanvasSize = UDim2.new(0, 0, 0, 780),
     ScrollBarThickness = 4, ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255),
     ScrollBarImageTransparency = 0, ScrollingDirection = Enum.ScrollingDirection.Y,
     Visible = true, ZIndex = 11
 })
 
 local WelcomeCard = Create("Frame", PageAbout, {
-    Size = UDim2.new(1, -16, 0, 56), Position = UDim2.new(0, 2, 0, 4),
+    Size = UDim2.new(1, -16, 0, 58), Position = UDim2.new(0, 2, 0, 4),
     BackgroundColor3 = Color3.fromRGB(0, 0, 0), ZIndex = 11
-}, 5, {Color = Color3.fromRGB(255, 255, 255), Thickness = 1.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border})
+}, 6, {Color = Color3.fromRGB(255, 255, 255), Thickness = 1.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border})
 
 local IconWelcome = Create("ImageLabel", WelcomeCard, {
-    Size = UDim2.new(0, 40, 0, 40), Position = UDim2.new(0, 8, 0.5, -20),
+    Size = UDim2.new(0, 42, 0, 42), Position = UDim2.new(0, 8, 0.5, -21),
     BackgroundTransparency = 1, Image = "rbxassetid://114065081553101", ZIndex = 12
 })
 
 local WelcomeLabel = Create("TextLabel", WelcomeCard, {
-    Size = UDim2.new(1, -60, 0, 20), Position = UDim2.new(0, 56, 0, 8),
+    Size = UDim2.new(1, -60, 0, 22), Position = UDim2.new(0, 58, 0, 8),
     BackgroundTransparency = 1,
     Text = "BEM-VINDO | <font color=\"#FFFFFF\">" .. LocalPlayer.DisplayName .. "</font>",
     TextColor3 = Color3.fromRGB(255, 255, 255), TextSize = 14, Font = Enum.Font.Arcade,
@@ -326,16 +324,16 @@ local WelcomeLabel = Create("TextLabel", WelcomeCard, {
 })
 
 local SubTitleLabel = Create("TextLabel", WelcomeCard, {
-    Size = UDim2.new(1, -60, 0, 18), Position = UDim2.new(0, 56, 0, 30),
+    Size = UDim2.new(1, -60, 0, 18), Position = UDim2.new(0, 58, 0, 30),
     BackgroundTransparency = 1, Text = "SPWAN Community project under development",
-    TextColor3 = Color3.fromRGB(210, 210, 210), TextSize = 11, Font = Enum.Font.Arcade,
+    TextColor3 = Color3.fromRGB(200, 200, 200), TextSize = 11, Font = Enum.Font.Arcade,
     TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 12
 })
 
 local MonitorCard = Create("Frame", PageAbout, {
-    Size = UDim2.new(1, -16, 0, 94), Position = UDim2.new(0, 2, 0, 68),
+    Size = UDim2.new(1, -16, 0, 95), Position = UDim2.new(0, 2, 0, 68),
     BackgroundColor3 = Color3.fromRGB(0, 0, 0), ZIndex = 11
-}, 5, {Color = Color3.fromRGB(255, 255, 255), Thickness = 1.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border})
+}, 6, {Color = Color3.fromRGB(255, 255, 255), Thickness = 1.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border})
 
 local MonitorTitle = Create("TextLabel", MonitorCard, {
     Size = UDim2.new(1, -16, 0, 18), Position = UDim2.new(0, 8, 0, 6),
@@ -359,59 +357,58 @@ Players.PlayerAdded:Connect(UpdatePlayerCount)
 Players.PlayerRemoving:Connect(UpdatePlayerCount)
 
 Create("Frame", MonitorCard, {
-    Size = UDim2.new(1, -16, 0, 1), Position = UDim2.new(0, 8, 0, 49),
-    BackgroundColor3 = Color3.fromRGB(255, 255, 255), BorderSizePixel = 0, ZIndex = 12
+    Size = UDim2.new(1, -16, 0, 1), Position = UDim2.new(0, 8, 0, 50),
+    BackgroundColor3 = Color3.fromRGB(180, 180, 180), BorderSizePixel = 0, ZIndex = 12
 })
 
 local TipIcon = Create("TextLabel", MonitorCard, {
-    Size = UDim2.new(0, 18, 0, 22), Position = UDim2.new(0, 8, 0, 58),
-    BackgroundTransparency = 1, Text = "i", TextColor3 = Color3.fromRGB(255, 255, 255),
-    TextSize = 16, Font = Enum.Font.Arcade, ZIndex = 12
+    Size = UDim2.new(0, 16, 0, 16), Position = UDim2.new(0, 8, 0, 62),
+    BackgroundTransparency = 1, Text = "ⓘ", TextColor3 = Color3.fromRGB(255, 255, 255),
+    TextSize = 14, Font = Enum.Font.SourceSansBold, ZIndex = 12
 })
 
 local TipLabel = Create("TextLabel", MonitorCard, {
-    Size = UDim2.new(1, -34, 0, 30), Position = UDim2.new(0, 28, 0, 55),
+    Size = UDim2.new(1, -30, 0, 30), Position = UDim2.new(0, 26, 0, 56),
     BackgroundTransparency = 1,
     Text = "Dica : Algumas Funções São desligadas Completamente Dando um Duplo Click Rápido.",
-    TextColor3 = Color3.fromRGB(240, 240, 240), TextSize = 10, Font = Enum.Font.Arcade,
+    TextColor3 = Color3.fromRGB(255, 255, 255), TextSize = 10, Font = Enum.Font.Arcade,
     TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 12
 })
 
 Create("TextLabel", PageAbout, {
-    Size = UDim2.new(1, -16, 0, 440), Position = UDim2.new(0, 2, 0, 172),
+    Size = UDim2.new(1, -16, 0, 450), Position = UDim2.new(0, 2, 0, 172),
     BackgroundTransparency = 1,
     Text = '// ACCESS LOG] O Project SPWN CLIENT consiste na criação de um script com funções universais, desenvolvido para se expandir por diversos jogos da plataforma Roblox. O objective do projeto é explorar, desenvolver e reunir todo tipo de sistema, ferramenta e ideia que possa ser aplicada em diferentes experiências, sempre trazendo novas funcionalidades e buscando inovação. Além de criar sistemas para diversos jogos, o Project SPAWN CLIENT também tem como objetivo construir uma comunidade de desenvolvedores interessados em compartilhar conhecimento, ensinar o desenvolvimento de projetos e trocar experiências sobre Vibe Coding. Se você deseja fazer parte do Project SPWN CLIENT, conhecer mais sobre a iniciativa ou contribuir com ideias, desenvolver sistemas, criar designs ou acompanhar sua evolução, entre no servidor do Discord do Project ( Signature CHROLLO)',
-    TextColor3 = Color3.fromRGB(240, 240, 240), TextSize = 12, Font = Enum.Font.Arcade,
+    TextColor3 = Color3.fromRGB(255, 255, 255), TextSize = 13, Font = Enum.Font.Arcade,
     TextWrapped = true, RichText = true, TextXAlignment = Enum.TextXAlignment.Left,
     TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 11
 })
 
 local SymbolAboutImage = Create("ImageLabel", PageAbout, {
-    Name = "SymbolAboutImage", Size = UDim2.new(0, 115, 0, 115),
-    Position = UDim2.new(0.5, -6, 0, 625), AnchorPoint = Vector2.new(0.5, 0),
+    Name = "SymbolAboutImage", Size = UDim2.new(0, 120, 0, 120),
+    Position = UDim2.new(0.5, -6, 0, 630), AnchorPoint = Vector2.new(0.5, 0),
     BackgroundTransparency = 1, Image = "rbxassetid://85337967115080",
     ImageColor3 = Color3.fromRGB(255, 255, 255), ZIndex = 11
 })
 Create("UIAspectRatioConstraint", SymbolAboutImage, {AspectRatio = 1})
 
--- Aba 2: Scripts (espaçamento limpo e respiro da barra branca)
+-- Aba 2: Scripts (sem bordas nos botões)
 local PageScripts = Create("ScrollingFrame", MainFrame, {
-    Size = UDim2.new(1, -24, 1, -118), Position = UDim2.new(0, 12, 0, 62),
+    Size = UDim2.new(1, -15, 1, -138), Position = UDim2.new(0, 8, 0, 68),
     BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false,
     CanvasSize = UDim2.new(0, 0, 0, 770), ScrollBarThickness = 4,
     ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255), ScrollBarImageTransparency = 0, ZIndex = 11
 })
 local PadScripts = Instance.new("UIPadding", PageScripts)
 PadScripts.PaddingRight = UDim.new(0, 10)
-PadScripts.PaddingTop = UDim.new(0, 2)
 Create("UIGridLayout", PageScripts, {
-    CellSize = UDim2.new(0, 92, 0, 52), CellPadding = UDim2.new(0, 6, 0, 7),
+    CellSize = UDim2.new(0, 94, 0, 52), CellPadding = UDim2.new(0, 5, 0, 6),
     HorizontalAlignment = Enum.HorizontalAlignment.Center
 })
 
--- Aba 3: Ferramentas (espaçamento limpo e respiro da barra branca)
+-- Aba 3: Ferramentas (sem bordas nos botões)
 local PageTools = Create("ScrollingFrame", MainFrame, {
-    Size = UDim2.new(1, -24, 1, -118), Position = UDim2.new(0, 12, 0, 62),
+    Size = UDim2.new(1, -16, 1, -138), Position = UDim2.new(0, 8, 0, 68),
     BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false,
     CanvasSize = UDim2.new(0, 0, 0, 250), ScrollBarThickness = 4,
     ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255), ScrollBarImageTransparency = 0,
@@ -419,9 +416,8 @@ local PageTools = Create("ScrollingFrame", MainFrame, {
 })
 local PadTools = Instance.new("UIPadding", PageTools)
 PadTools.PaddingRight = UDim.new(0, 10)
-PadTools.PaddingTop = UDim.new(0, 2)
 Create("UIGridLayout", PageTools, {
-    CellSize = UDim2.new(0, 62, 0, 72), CellPadding = UDim2.new(0, 5, 0, 8),
+    CellSize = UDim2.new(0, 64, 0, 72), CellPadding = UDim2.new(0, 4, 0, 8),
     HorizontalAlignment = Enum.HorizontalAlignment.Center
 })
 
@@ -430,7 +426,7 @@ Create("UIGridLayout", PageTools, {
 -- ============================================================
 local PageExecutor = Create("Frame", MainFrame, {
     Name = "PageExecutor",
-    Size = UDim2.new(1, -24, 1, -118),
+    Size = UDim2.new(1, -24, 1, -124),
     Position = UDim2.new(0, 12, 0, 62),
     BackgroundTransparency = 1,
     Visible = false,
@@ -553,21 +549,21 @@ end)
 -- ============================================================
 
 local WhiteBarSeparator = Create("Frame", MainFrame, {
-    Name = "WhiteBarSeparator", Size = UDim2.new(1, -24, 0, 2),
-    Position = UDim2.new(0.5, 0, 1, -68), AnchorPoint = Vector2.new(0.5, 0),
+    Name = "WhiteBarSeparator", Size = UDim2.new(1, -20, 0, 3),
+    Position = UDim2.new(0.5, 0, 1, -74), AnchorPoint = Vector2.new(0.5, 0),
     BackgroundColor3 = Color3.fromRGB(255,255,255), BorderSizePixel = 0, Visible = false, ZIndex = 11
 })
 
 local FooterBar = Create("Frame", MainFrame, {
-    Size = UDim2.new(1, 0, 0, 56), Position = UDim2.new(0, 0, 1, -56),
-    BackgroundColor3 = Color3.fromRGB(16,16,16), BorderSizePixel = 0, ZIndex = 11
+    Size = UDim2.new(1, 0, 0, 65), Position = UDim2.new(0, 0, 1, -65),
+    BackgroundColor3 = Color3.fromRGB(22,22,22), BorderSizePixel = 0, ZIndex = 11
 }, 6)
 
 local CloseBtn = Create("TextButton", FooterBar, {
-    Name = "CloseBtn", Size = UDim2.new(0, 152, 0, 36), Position = UDim2.new(0.5, -76, 0.5, -18),
+    Name = "CloseBtn", Size = UDim2.new(0, 160, 0, 42), Position = UDim2.new(0.5, -80, 0.5, -21),
     BackgroundColor3 = Color3.fromRGB(0,0,0), Text = "FECHAR UI",
-    TextColor3 = Color3.fromRGB(255,255,255), TextSize = 20, Font = Enum.Font.Arcade, ZIndex = 12
-}, 5, {Color = Color3.fromRGB(255, 255, 255), Thickness = 1.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border})
+    TextColor3 = Color3.fromRGB(255,255,255), TextSize = 22, Font = Enum.Font.Arcade, ZIndex = 12
+}, 6, {Color = Color3.fromRGB(255, 255, 255), Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border})
 
 local function ToggleMenu(state)
     MainFrame.Visible = state
@@ -583,38 +579,38 @@ end)
 
 local function CreateSymbol(pos)
     return Create("ImageLabel", FooterBar, {
-        Size = UDim2.new(0, 38, 0, 38), Position = pos,
+        Size = UDim2.new(0, 45, 0, 45), Position = pos,
         BackgroundTransparency = 1, Image = "rbxassetid://130275641191868",
         ImageColor3 = Color3.fromRGB(255,255,255), ZIndex = 12
     })
 end
-CreateSymbol(UDim2.new(0, 14, 0.5, -19)); CreateSymbol(UDim2.new(1, -52, 0.5, -19))
+CreateSymbol(UDim2.new(0, 15, 0.5, -22)); CreateSymbol(UDim2.new(1, -60, 0.5, -22))
 
-local DiscordBtn = Create("ImageButton", FooterBar, {Name = "DiscordBtn", Size = UDim2.new(0, 38, 0, 38), Position = UDim2.new(0, 58, 0.5, -19), BackgroundTransparency = 1, Image = "rbxassetid://135394655692633", Visible = true, ZIndex = 12})
+local DiscordBtn = Create("ImageButton", FooterBar, {Name = "DiscordBtn", Size = UDim2.new(0, 45, 0, 45), Position = UDim2.new(0, 65, 0.5, -22), BackgroundTransparency = 1, Image = "rbxassetid://135394655692633", Visible = true, ZIndex = 12})
 DiscordBtn.MouseButton1Click:Connect(function() PlayClickSound(); loadstring(game:HttpGet("https://raw.githubusercontent.com/YuMAID369/Join-Discordv1/refs/heads/main/Discord%20Open"))() end)
 
-local ExtraFeatureBtn = Create("ImageButton", FooterBar, {Name = "ExtraFeatureBtn", Size = UDim2.new(0, 38, 0, 38), Position = UDim2.new(0.5, 84, 0.5, -19), BackgroundTransparency = 1, Image = "rbxassetid://95100181226164", Visible = true, ZIndex = 12})
+local ExtraFeatureBtn = Create("ImageButton", FooterBar, {Name = "ExtraFeatureBtn", Size = UDim2.new(0, 42, 0, 42), Position = UDim2.new(0.5, 92, 0.5, -21), BackgroundTransparency = 1, Image = "rbxassetid://95100181226164", Visible = true, ZIndex = 12})
 ExtraFeatureBtn.MouseButton1Click:Connect(function() 
     PlayClickSound() 
     loadstring(game:HttpGet("https://raw.githubusercontent.com/function-fin/ANTI-SLATKEEPER-HARASSMENT/refs/heads/main/PROJECT%20ANTI"))() 
 end)
 
-local NewFeatureBtn = Create("ImageButton", FooterBar, {Name = "NewFeatureBtn", Size = UDim2.new(0, 38, 0, 38), Position = UDim2.new(0.5, -122, 0.5, -19), BackgroundTransparency = 1, Image = "rbxassetid://80947825662336", Visible = false, ZIndex = 12})
+local NewFeatureBtn = Create("ImageButton", FooterBar, {Name = "NewFeatureBtn", Size = UDim2.new(0, 42, 0, 42), Position = UDim2.new(0.5, -140, 0.5, -21), BackgroundTransparency = 1, Image = "rbxassetid://80947825662336", Visible = false, ZIndex = 12})
 NewFeatureBtn.MouseButton1Click:Connect(function() 
     PlayClickSound() 
     loadstring(game:HttpGet("https://raw.githubusercontent.com/function-fin/ARMAZ-M-E-ORDEM-/refs/heads/main/Beta%20Ordem"))() 
 end)
 
-local BrooklynNewFeatureBtn = Create("ImageButton", FooterBar, {Name = "BrooklynNewFeatureBtn", Size = UDim2.new(0, 38, 0, 38), Position = UDim2.new(1, -96, 0.5, -19), BackgroundTransparency = 1, Image = "rbxassetid://107818122785915", Visible = false, ZIndex = 12})
+local BrooklynNewFeatureBtn = Create("ImageButton", FooterBar, {Name = "BrooklynNewFeatureBtn", Size = UDim2.new(0, 42, 0, 42), Position = UDim2.new(1, -110, 0.5, -21), BackgroundTransparency = 1, Image = "rbxassetid://107818122785915", Visible = false, ZIndex = 12})
 BrooklynNewFeatureBtn.MouseButton1Click:Connect(function()
     PlayClickSound()
     loadstring(game:HttpGet("https://raw.githubusercontent.com/function-fin/INSPECIONAR-PLAYERS/refs/heads/main/administra%C3%A7%C3%A3o%20PLY"))()
 end)
 
-local AdapterBtn = Create("ImageButton", FooterBar, {Name = "AdapterBtn", Size = UDim2.new(0, 38, 0, 38), Position = UDim2.new(0, 58, 0.5, -19), BackgroundTransparency = 1, Image = "rbxassetid://73146839145612", Visible = false, ZIndex = 12})
+local AdapterBtn = Create("ImageButton", FooterBar, {Name = "AdapterBtn", Size = UDim2.new(0, 45, 0, 45), Position = UDim2.new(0, 65, 0.5, -22), BackgroundTransparency = 1, Image = "rbxassetid://73146839145612", Visible = false, ZIndex = 12})
 AdapterBtn.MouseButton1Click:Connect(function() PlayClickSound(); loadstring(game:HttpGet("https://raw.githubusercontent.com/function-fin/ADAPTADOR-1.0-V1-SPAWN/refs/heads/main/Modified%20Tools%20Adapter"))() end)
 
-local GuideBtn = Create("ImageButton", FooterBar, {Name = "GuideBtn", Size = UDim2.new(0, 38, 0, 38), Position = UDim2.new(1, -96, 0.5, -19), BackgroundTransparency = 1, Image = "rbxassetid://82557612348731", Visible = false, ZIndex = 12})
+local GuideBtn = Create("ImageButton", FooterBar, {Name = "GuideBtn", Size = UDim2.new(0, 45, 0, 45), Position = UDim2.new(1, -110, 0.5, -22), BackgroundTransparency = 1, Image = "rbxassetid://82557612348731", Visible = false, ZIndex = 12})
 GuideBtn.MouseButton1Click:Connect(function() PlayClickSound(); loadstring(game:HttpGet("https://raw.githubusercontent.com/function-fin/AVISO-IMPORTANTE-PAINEL-TOOL/refs/heads/main/TOOL%20AN%C3%9ANCIO%20GUIA"))() end)
 
 local currentPage = 1
@@ -700,11 +696,11 @@ local ScriptData = {
 
 for name, link in pairs(ScriptData) do
     local btn = Create("TextButton", PageScripts, {
-        BackgroundColor3 = Color3.fromRGB(28,28,28), Text = name,
-        TextColor3 = Color3.fromRGB(255,255,255), TextSize = 14, Font = Enum.Font.Arcade,
+        BackgroundColor3 = Color3.fromRGB(35,35,35), Text = name,
+        TextColor3 = Color3.fromRGB(255,255,255), TextSize = 15, Font = Enum.Font.Arcade,
         TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center,
         TextYAlignment = Enum.TextYAlignment.Center, ZIndex = 12
-    }, 4, {Color = Color3.fromRGB(255, 255, 255), Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border})
+    }, 4)
     btn.MouseButton1Click:Connect(function()
         PlayClickSound()
         if name == "CHAT PV ADM" then
@@ -729,11 +725,11 @@ local ToolData = {
 
 for _, data in ipairs(ToolData) do
     local toolBtn = Create("TextButton", PageTools, {
-        Name = "Tool_" .. data.id, BackgroundColor3 = Color3.fromRGB(36, 36, 36), Text = data.name,
-        TextColor3 = Color3.fromRGB(255, 255, 255), TextSize = 13, Font = Enum.Font.LuckiestGuy,
+        Name = "Tool_" .. data.id, BackgroundColor3 = Color3.fromRGB(45, 45, 45), Text = data.name,
+        TextColor3 = Color3.fromRGB(255, 255, 255), TextSize = 14, Font = Enum.Font.LuckiestGuy,
         TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center,
         TextYAlignment = Enum.TextYAlignment.Center, ZIndex = 12
-    }, 4, {Color = Color3.fromRGB(255, 255, 255), Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border})
+    }, 2)
     if data.link ~= "" then
         toolBtn.MouseButton1Click:Connect(function() PlayClickSound(); loadstring(game:HttpGet(data.link))() end)
     else
