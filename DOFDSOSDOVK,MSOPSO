@@ -306,7 +306,7 @@ local PageAbout = Create("ScrollingFrame", MainFrame, {
 })
 
 local WelcomeCard = Create("Frame", PageAbout, {
-    Size = UDim2.new(1, -16, 0, 58), Position = UDim2.new(0, 2, 0, 4),
+    Size = UDim2.new(1, -14, 0, 58), Position = UDim2.new(0, 2, 0, 4),
     BackgroundColor3 = Color3.fromRGB(0, 0, 0), ZIndex = 11
 }, 6, {Color = Color3.fromRGB(255, 255, 255), Thickness = 1.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border})
 
@@ -331,7 +331,7 @@ local SubTitleLabel = Create("TextLabel", WelcomeCard, {
 })
 
 local MonitorCard = Create("Frame", PageAbout, {
-    Size = UDim2.new(1, -16, 0, 95), Position = UDim2.new(0, 2, 0, 68),
+    Size = UDim2.new(1, -14, 0, 95), Position = UDim2.new(0, 2, 0, 68),
     BackgroundColor3 = Color3.fromRGB(0, 0, 0), ZIndex = 11
 }, 6, {Color = Color3.fromRGB(255, 255, 255), Thickness = 1.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border})
 
@@ -376,7 +376,7 @@ local TipLabel = Create("TextLabel", MonitorCard, {
 })
 
 Create("TextLabel", PageAbout, {
-    Size = UDim2.new(1, -16, 0, 450), Position = UDim2.new(0, 2, 0, 172),
+    Size = UDim2.new(1, -14, 0, 450), Position = UDim2.new(0, 2, 0, 172),
     BackgroundTransparency = 1,
     Text = '// ACCESS LOG] O Project SPWN CLIENT consiste na criação de um script com funções universais, desenvolvido para se expandir por diversos jogos da plataforma Roblox. O objective do projeto é explorar, desenvolver e reunir todo tipo de sistema, ferramenta e ideia que possa ser aplicada em diferentes experiências, sempre trazendo novas funcionalidades e buscando inovação. Além de criar sistemas para diversos jogos, o Project SPAWN CLIENT também tem como objetivo construir uma comunidade de desenvolvedores interessados em compartilhar conhecimento, ensinar o desenvolvimento de projetos e trocar experiências sobre Vibe Coding. Se você deseja fazer parte do Project SPWN CLIENT, conhecer mais sobre a iniciativa ou contribuir com ideias, desenvolver sistemas, criar designs ou acompanhar sua evolução, entre no servidor do Discord do Project ( Signature CHROLLO)',
     TextColor3 = Color3.fromRGB(255, 255, 255), TextSize = 13, Font = Enum.Font.Arcade,
@@ -386,39 +386,39 @@ Create("TextLabel", PageAbout, {
 
 local SymbolAboutImage = Create("ImageLabel", PageAbout, {
     Name = "SymbolAboutImage", Size = UDim2.new(0, 120, 0, 120),
-    Position = UDim2.new(0.5, -6, 0, 630), AnchorPoint = Vector2.new(0.5, 0),
+    Position = UDim2.new(0.5, -5, 0, 630), AnchorPoint = Vector2.new(0.5, 0),
     BackgroundTransparency = 1, Image = "rbxassetid://85337967115080",
     ImageColor3 = Color3.fromRGB(255, 255, 255), ZIndex = 11
 })
 Create("UIAspectRatioConstraint", SymbolAboutImage, {AspectRatio = 1})
 
--- Aba 2: Scripts (sem bordas nos botões)
+-- Aba 2: BROOKHAVEN (grade de 4 colunas preenchendo a largura, sem borda nos botões)
 local PageScripts = Create("ScrollingFrame", MainFrame, {
-    Size = UDim2.new(1, -15, 1, -138), Position = UDim2.new(0, 8, 0, 68),
+    Size = UDim2.new(1, -16, 1, -138), Position = UDim2.new(0, 8, 0, 68),
     BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false,
-    CanvasSize = UDim2.new(0, 0, 0, 770), ScrollBarThickness = 4,
+    CanvasSize = UDim2.new(0, 0, 0, 770), ScrollBarThickness = 3,
     ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255), ScrollBarImageTransparency = 0, ZIndex = 11
 })
 local PadScripts = Instance.new("UIPadding", PageScripts)
-PadScripts.PaddingRight = UDim.new(0, 10)
+PadScripts.PaddingRight = UDim.new(0, 8)
 Create("UIGridLayout", PageScripts, {
     CellSize = UDim2.new(0, 94, 0, 52), CellPadding = UDim2.new(0, 5, 0, 6),
-    HorizontalAlignment = Enum.HorizontalAlignment.Center
+    HorizontalAlignment = Enum.HorizontalAlignment.Left
 })
 
--- Aba 3: Ferramentas (sem bordas nos botões)
+-- Aba 3: Painel Tool (grade preenchendo horizontalmente, sem borda nos botões)
 local PageTools = Create("ScrollingFrame", MainFrame, {
     Size = UDim2.new(1, -16, 1, -138), Position = UDim2.new(0, 8, 0, 68),
     BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false,
-    CanvasSize = UDim2.new(0, 0, 0, 250), ScrollBarThickness = 4,
+    CanvasSize = UDim2.new(0, 0, 0, 250), ScrollBarThickness = 3,
     ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255), ScrollBarImageTransparency = 0,
     ScrollingEnabled = true, ZIndex = 11
 })
 local PadTools = Instance.new("UIPadding", PageTools)
-PadTools.PaddingRight = UDim.new(0, 10)
+PadTools.PaddingRight = UDim.new(0, 8)
 Create("UIGridLayout", PageTools, {
-    CellSize = UDim2.new(0, 64, 0, 72), CellPadding = UDim2.new(0, 4, 0, 8),
-    HorizontalAlignment = Enum.HorizontalAlignment.Center
+    CellSize = UDim2.new(0, 62, 0, 72), CellPadding = UDim2.new(0, 4, 0, 8),
+    HorizontalAlignment = Enum.HorizontalAlignment.Left
 })
 
 -- ============================================================
@@ -628,10 +628,10 @@ local function updateNavigation(page)
     AdapterBtn.Visible = (page == 3)
     GuideBtn.Visible = (page == 3)
     local titleData = {
-        [1] = {text = "Sobre o ᓵ⚍ʖリ╎ℸ ", size = 25, uSize = UDim2.new(1, -104, 0, 42), pos = UDim2.new(0.5, 0, 0, 6), left = false, right = true},
-        [2] = {text = "BROOKHAVEN", size = 34, uSize = UDim2.new(1, -104, 0, 42), pos = UDim2.new(0.5, 0, 0, 6), left = true, right = true},
-        [3] = {text = "Painel Tool", size = 30, uSize = UDim2.new(1, -104, 0, 42), pos = UDim2.new(0.5, 0, 0, 6), left = true, right = true},
-        [4] = {text = "EXECUTOR SYLLAS", size = 26, uSize = UDim2.new(1, -104, 0, 42), pos = UDim2.new(0.5, 0, 0, 6), left = true, right = false}
+        [1] = {text = "Sobre o ᓵ⚍ʖリ╎ℸ ", size = 28, uSize = UDim2.new(1, 0, 0, 48), pos = UDim2.new(0, 0, 0, 5), left = false, right = true},
+        [2] = {text = "BROOKHAVEN", size = 40, uSize = UDim2.new(1, 0, 0, 48), pos = UDim2.new(0, 0, 0, 5), left = true, right = true},
+        [3] = {text = "Painel Tool", size = 35, uSize = UDim2.new(1, -100, 0, 48), pos = UDim2.new(0, 50, 0, 5), left = true, right = true},
+        [4] = {text = "EXECUTOR SYLLAS", size = 32, uSize = UDim2.new(1, -100, 0, 48), pos = UDim2.new(0, 50, 0, 5), left = true, right = false}
     }
     local conf = titleData[page]
     Title.Text, Title.TextSize, Title.Size, Title.Position = conf.text, conf.size, conf.uSize, conf.pos
