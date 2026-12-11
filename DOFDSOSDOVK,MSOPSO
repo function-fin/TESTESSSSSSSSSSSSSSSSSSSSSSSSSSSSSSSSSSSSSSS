@@ -1,4 +1,3 @@
-
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local CoreGui = game:GetService("CoreGui")
@@ -32,6 +31,11 @@ local MOBILE_SCALE = 1.0
 
 local CLONE_WALK_SPEED = 16
 local CLONE_JUMP_POWER = 50
+
+-- [FLY COMPAT] IDs das animações do Fly Gui
+local FLY_ANIM_IDLE = 89068086839142
+local FLY_ANIM_WALK = 137168637932487
+local FLY_ANIM_RUN  = 138488768673643
 
 local clones = {}
 local nextCloneIndex = 1
@@ -166,26 +170,124 @@ local function isFlyActiveOnLocalCharacter()
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	if not root then return false end
 	for _, c in ipairs(root:GetChildren()) do
-		if c:IsA("BodyVelocity") or c:IsA("BodyGyro") or c:IsA("LinearVelocity") or c:IsA("AlignPosition") then
+		if c:IsA("BodyVelocity") or c:IsA("BodyGyro")
+			or c:IsA("LinearVelocity") or c:IsA("AlignPosition") then
 			return true
 		end
 	end
 	return false
 end
 
--- [FLY COMPAT] Pega a velocidade real do localRoot (se o Fly estiver aplicando)
-local function getLocalFlyVelocity()
+-- [FLY COMPAT] Pega o BodyVelocity e BodyGyro do localRoot (se existirem)
+local function findFlyBodies()
 	local char = LocalPlayer.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
-	if not root then return Vector3.zero end
+	if not root then return nil, nil end
+	local bv, bg = nil, nil
 	for _, c in ipairs(root:GetChildren()) do
-		if c:IsA("BodyVelocity") then
-			return c.Velocity
-		elseif c:IsA("LinearVelocity") then
-			return c.LinearVelocity
+		if c:IsA("BodyVelocity") then bv = c
+		elseif c:IsA("BodyGyro") then bg = c end
+	end
+	return bv, bg
+end
+
+-- [FLY COMPAT] Transfere os bodies do Fly do localRoot para o cloneRoot
+-- Retorna true se conseguiu transferir
+local function attachFlyBodiesToClone(cloneRoot)
+	local bv, bg = findFlyBodies()
+	if not bv and not bg then return false end
+	if not cloneRoot or not cloneRoot.Parent then return false end
+
+	-- Move os bodies para o cloneRoot (sem perder referência do Fly)
+	if bv and bv.Parent ~= cloneRoot then
+		pcall(function() bv.Parent = cloneRoot end)
+	end
+	if bg and bg.Parent ~= cloneRoot then
+		pcall(function() bg.Parent = cloneRoot end)
+	end
+	return true
+end
+
+-- [FLY COMPAT] Devolve os bodies do cloneRoot para o localRoot
+local function returnFlyBodiesToLocal()
+	local char = LocalPlayer.Character
+	local localRoot = char and char:FindFirstChild("HumanoidRootPart")
+	if not localRoot then return end
+	for _, c in ipairs(localRoot:GetChildren()) do
+		-- já estão no lugar
+	end
+	-- Procura bodies no cloneRoot (possessedEntryRef)
+	local entry = possessedEntryRef
+	if not entry or not entry.root then return end
+	for _, c in ipairs(entry.root:GetChildren()) do
+		if c:IsA("BodyVelocity") or c:IsA("BodyGyro") then
+			pcall(function() c.Parent = localRoot end)
 		end
 	end
-	return root.AssemblyLinearVelocity
+end
+
+-- [FLY COMPAT] Encontra qual animação o Fly está tocando no personagem local
+local function findFlyPlayingTrack(localHum)
+	if not localHum then return nil, nil end
+	local animator = localHum:FindFirstChildOfClass("Animator")
+	if not animator then return nil, nil end
+	for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
+		local id = track.Animation and track.Animation.AnimationId or ""
+		local numId = tonumber(id:match("%d+") or "")
+		if numId == FLY_ANIM_IDLE or numId == FLY_ANIM_WALK or numId == FLY_ANIM_RUN then
+			return track, numId
+		end
+	end
+	return nil, nil
+end
+
+-- [FLY COMPAT] Espelha a animação do Fly no clone (mesma animação, mesma prioridade)
+local function syncFlyAnimationToClone(entry, localHum)
+	if not entry or not entry.humanoid then return end
+	local cloneAnimator = entry.humanoid:FindFirstChildOfClass("Animator")
+	if not cloneAnimator then return end
+
+	local flyTrack, flyId = findFlyPlayingTrack(localHum)
+
+	-- Se o Fly não está tocando nada, para tudo no clone
+	if not flyId then
+		if entry.mirroredFlyTrack then
+			pcall(function() entry.mirroredFlyTrack:Stop(0.2) end)
+			entry.mirroredFlyTrack = nil
+			entry.mirroredFlyId = nil
+		end
+		return
+	end
+
+	-- Se a animação mudou (idle→walk→run), troca no clone com a mesma transição
+	if entry.mirroredFlyId ~= flyId then
+		if entry.mirroredFlyTrack then
+			pcall(function() entry.mirroredFlyTrack:Stop(0.25) end)
+			entry.mirroredFlyTrack = nil
+		end
+		local animObj = Instance.new("Animation")
+		animObj.AnimationId = "rbxassetid://" .. tostring(flyId)
+		local ok, track = pcall(function()
+			return cloneAnimator:LoadAnimation(animObj)
+		end)
+		if ok and track then
+			track.Priority = Enum.AnimationPriority.Action4
+			track.Looped = true
+			pcall(function() track:Play(0.25) end)
+			entry.mirroredFlyTrack = track
+			entry.mirroredFlyId = flyId
+		end
+	end
+end
+
+-- [FLY COMPAT] Limpa a animação espelhada do clone
+local function clearMirroredFlyAnimation(entry)
+	if not entry then return end
+	if entry.mirroredFlyTrack then
+		pcall(function() entry.mirroredFlyTrack:Stop(0.2) end)
+		entry.mirroredFlyTrack = nil
+	end
+	entry.mirroredFlyId = nil
 end
 
 local function stopPossessingClone(restoreLocal, keepCurrentClonePos)
@@ -207,6 +309,20 @@ local function stopPossessingClone(restoreLocal, keepCurrentClonePos)
 	end
 
 	if previousEntry then
+		-- [FLY COMPAT] Devolve os bodies do Fly ao localRoot antes de limpar
+		if previousEntry.flyBodiesActive then
+			local char = LocalPlayer.Character
+			local localRoot = char and char:FindFirstChild("HumanoidRootPart")
+			if previousEntry.root and localRoot then
+				for _, c in ipairs(previousEntry.root:GetChildren()) do
+					if c:IsA("BodyVelocity") or c:IsA("BodyGyro") then
+						pcall(function() c.Parent = localRoot end)
+					end
+				end
+			end
+			previousEntry.flyBodiesActive = false
+		end
+		clearMirroredFlyAnimation(previousEntry)
 		if previousEntry.walkTrack and previousEntry.walkTrack.IsPlaying then
 			pcall(function() previousEntry.walkTrack:Stop(0.1) end)
 		end
@@ -528,9 +644,9 @@ local function togglePossessClone(entry, possessBtn)
 	local isGrounded = true
 	local gravity = Workspace.Gravity > 0 and Workspace.Gravity or 196.2
 
-	-- [FLY COMPAT] Estado pra sincronizar o clone com o Fly Gui
+	-- [FLY COMPAT] Estados pra controlar a transferência dos bodies do Fly
 	local flyWasActive = false
-	local lastFlyPos = nil
+	entry.flyBodiesActive = false
 	local lastFlyTime = os.clock()
 
 	possessLoopConn = RunService.RenderStepped:Connect(function(dt)
@@ -544,45 +660,69 @@ local function togglePossessClone(entry, possessBtn)
 		local activeCam = Workspace.CurrentCamera
 		if not currentHum or not activeCam then return end
 
-		-- [FLY COMPAT] Se o Fly Gui estiver ativo no personagem local, sincroniza o clone
 		local flyNow = isFlyActiveOnLocalCharacter()
+
+		-- [FLY COMPAT] Ativou o Fly: move os bodies pro clone e libera o localRoot
 		if flyNow then
 			if not flyWasActive then
-				-- Acabou de ativar o fly: libera o localRoot pra voar
-				local localRoot = currentChar and currentChar:FindFirstChild("HumanoidRootPart")
-				if localRoot then
-					pcall(function()
-						localRoot.Anchored = false
-					end)
-				end
-				lastFlyPos = entry.root.Position
-				lastFlyTime = os.clock()
 				flyWasActive = true
+				local localRoot2 = currentChar and currentChar:FindFirstChild("HumanoidRootPart")
+				if localRoot2 then
+					pcall(function() localRoot2.Anchored = false end)
+				end
+				-- Para animações de chão do clone
+				if entry.walkTrack and entry.walkTrack.IsPlaying then
+					pcall(function() entry.walkTrack:Stop(0.15) end)
+				end
+				if entry.idleTrack and entry.idleTrack.IsPlaying then
+					pcall(function() entry.idleTrack:Stop(0.15) end)
+				end
+				lastFlyTime = os.clock()
 			end
 
-			local localRoot = currentChar and currentChar:FindFirstChild("HumanoidRootPart")
-			if localRoot then
-				-- Aplica a MESMA velocidade do Fly ao clone
-				local flyVel = getLocalFlyVelocity()
-				local now = os.clock()
-				local dtSafe = math.max(dt, (now - lastFlyTime))
-				lastFlyTime = now
-				local nextPos = entry.root.Position + flyVel * dtSafe
-				entry.root.CFrame = CFrame.new(nextPos) * entry.root.CFrame.Rotation
+			-- Transferir bodies do Fly pro cloneRoot (o Fly continua atualizando)
+			if not entry.flyBodiesActive then
+				if attachFlyBodiesToClone(entry.root) then
+					entry.flyBodiesActive = true
+				end
 			end
 
-			-- Animações de voo (usa walk track como "voando")
-			if entry.walkTrack and not entry.walkTrack.IsPlaying then
-				pcall(function() entry.walkTrack:Play(0.1) end)
+			-- Se o body estiver no clone, o Fly já está controlando — nada a fazer no CFrame
+			-- Se não estiver (algum frame perdido), garante que está no clone
+			if entry.flyBodiesActive then
+				local bv = nil
+				for _, c in ipairs(entry.root:GetChildren()) do
+					if c:IsA("BodyVelocity") then bv = c; break end
+				end
+				if not bv then
+					-- Body foi removido (UNFLY) — volta ao possess normal
+					entry.flyBodiesActive = false
+					flyWasActive = false
+				end
 			end
-			if entry.idleTrack and entry.idleTrack.IsPlaying then
-				pcall(function() entry.idleTrack:Stop(0.1) end)
-			end
+
+			-- Espelha animação do Fly no clone
+			syncFlyAnimationToClone(entry, currentHum)
 			return
 		elseif flyWasActive then
-			-- Fly acabou de desativar: volta ao controle normal do possess
+			-- [FLY COMPAT] Desativou o Fly: devolve bodies ao localRoot
 			flyWasActive = false
-			lastFlyPos = nil
+			if entry.flyBodiesActive then
+				local localRoot3 = currentChar and currentChar:FindFirstChild("HumanoidRootPart")
+				if localRoot3 and entry.root then
+					for _, c in ipairs(entry.root:GetChildren()) do
+						if c:IsA("BodyVelocity") or c:IsA("BodyGyro") then
+							pcall(function() c.Parent = localRoot3 end)
+						end
+					end
+				end
+				entry.flyBodiesActive = false
+			end
+			clearMirroredFlyAnimation(entry)
+			-- Volta idle do clone
+			if entry.idleTrack and not entry.idleTrack.IsPlaying then
+				pcall(function() entry.idleTrack:Play(0.15) end)
+			end
 		end
 
 		-- [FLY COMPAT] Comportamento normal (chão) — só roda se o Fly NÃO estiver ativo
@@ -647,7 +787,6 @@ local function togglePossessClone(entry, possessBtn)
 	if possessJumpConn then possessJumpConn:Disconnect() end
 	possessJumpConn = UserInputService.JumpRequest:Connect(function()
 		if possessedCloneId ~= entry.id then return end
-		-- [FLY COMPAT] Não pula se estiver voando
 		if isFlyActiveOnLocalCharacter() then return end
 		if isGrounded then
 			verticalVel = CLONE_JUMP_POWER
@@ -767,6 +906,9 @@ local function spawnNewClone()
 		idleConn = nil,
 		rowFrame = nil,
 		savedCloneCFrame = nil,
+		mirroredFlyTrack = nil,
+		mirroredFlyId = nil,
+		flyBodiesActive = false,
 	}
 	setupCloneAnimations(entry, character)
 	table.insert(clones, entry)
