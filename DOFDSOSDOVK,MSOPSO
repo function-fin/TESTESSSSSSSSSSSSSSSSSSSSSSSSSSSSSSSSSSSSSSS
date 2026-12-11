@@ -1,1 +1,910 @@
 
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local CoreGui = game:GetService("CoreGui")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local LocalPlayer = Players.LocalPlayer
+while not LocalPlayer do
+	Players:GetPropertyChangedSignal("LocalPlayer"):Wait()
+	LocalPlayer = Players.LocalPlayer
+end
+
+local ICON_TOGGLE_UI   = "rbxassetid://134226516853003"
+local ICON_SWAP_POS     = "rbxassetid://110701163516031"
+local ICON_VIEW_CAM     = "rbxassetid://126244454531705"
+local ICON_POSSESS      = "rbxassetid://82999009826253"
+local ICON_DELETE_ONE   = "rbxassetid://113601787835422"
+local ICON_CLONE_MARKER = "rbxassetid://131846875649194"
+
+local FALLBACK_IDLE_R15 = "rbxassetid://507766388"
+local FALLBACK_IDLE_R6  = "rbxassetid://180435571"
+local FALLBACK_WALK_R15 = "rbxassetid://507777826"
+local FALLBACK_WALK_R6  = "rbxassetid://180426354"
+
+local TRANSPARENCY_NORMAL = 0
+local TRANSPARENCY_ACTIVE = 0.45
+local DOUBLE_CLICK_WINDOW = 0.35
+
+local PC_SCALE = 1.7
+local MOBILE_SCALE = 1.0
+
+local CLONE_WALK_SPEED = 16
+local CLONE_JUMP_POWER = 50
+
+local clones = {}
+local nextCloneIndex = 1
+local activeCamCloneId = nil
+local activeCamBtnRef = nil
+local possessedCloneId = nil
+local possessedEntryRef = nil
+local possessedBtnRef = nil
+local possessedSavedLocalCFrame = nil
+local possessLoopConn = nil
+local possessJumpConn = nil
+local camDiedConn = nil
+local charAddedConn = nil
+local layoutConn = nil
+local isScriptDestroyed = false
+
+local screenGui
+local scrollFrame
+local uiListLayout
+local mainFrame
+local externalToggleBtn
+local uiScale
+
+local function safeGetGuiParent()
+	local ok1, res1 = pcall(function()
+		if gethui then return gethui() end
+		return nil
+	end)
+	if ok1 and res1 then return res1 end
+	local ok2, res2 = pcall(function() return CoreGui end)
+	if ok2 and res2 then return res2 end
+	local playerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	if not playerGui then
+		playerGui = LocalPlayer:WaitForChild("PlayerGui", 15)
+	end
+	return playerGui
+end
+
+local function updateUIScale()
+	if not uiScale then return end
+	if UserInputService.TouchEnabled then
+		uiScale.Scale = MOBILE_SCALE
+	else
+		uiScale.Scale = PC_SCALE
+	end
+end
+
+local function setBtnActiveState(btn, isActive)
+	if btn and btn.Parent then
+		btn.ImageTransparency = isActive and TRANSPARENCY_ACTIVE or TRANSPARENCY_NORMAL
+	end
+end
+
+local function setMainUiOpen(isOpen)
+	if isScriptDestroyed or not mainFrame then return end
+	mainFrame.Visible = isOpen
+	setBtnActiveState(externalToggleBtn, isOpen)
+end
+
+local function triggerExternalCloseUi()
+	if isScriptDestroyed or not mainFrame then return end
+	if mainFrame.Visible then
+		setMainUiOpen(false)
+	end
+end
+
+local function zeroCharacterVelocities(char, root)
+	if root then
+		pcall(function()
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.AssemblyAngularVelocity = Vector3.zero
+		end)
+	end
+	if char then
+		for _, part in ipairs(char:GetDescendants()) do
+			if part:IsA("BasePart") then
+				pcall(function()
+					part.AssemblyLinearVelocity = Vector3.zero
+					part.AssemblyAngularVelocity = Vector3.zero
+				end)
+			end
+		end
+	end
+end
+
+local function stopCharacterRunningInPlace(char, hum, root, freezeMovement)
+	zeroCharacterVelocities(char, root)
+	if hum then
+		pcall(function()
+			hum.PlatformStand = false
+			hum:Move(Vector3.zero, false)
+			if freezeMovement then
+				hum.WalkSpeed = 0
+				hum.JumpPower = 0
+			else
+				hum.WalkSpeed = 16
+				hum.JumpPower = 50
+				hum.UseJumpPower = true
+			end
+		end)
+	end
+end
+
+local function updateCanvasSize()
+	if scrollFrame and uiListLayout then
+		scrollFrame.CanvasSize = UDim2.new(0, 0, 0, uiListLayout.AbsoluteContentSize.Y + 10)
+	end
+end
+
+local function resetCameraToLocal()
+	activeCamCloneId = nil
+	if activeCamBtnRef then
+		setBtnActiveState(activeCamBtnRef, false)
+		activeCamBtnRef = nil
+	end
+	if camDiedConn then
+		camDiedConn:Disconnect()
+		camDiedConn = nil
+	end
+	local cam = Workspace.CurrentCamera
+	local char = LocalPlayer.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if cam then
+		cam.CameraType = Enum.CameraType.Custom
+		if hum then cam.CameraSubject = hum end
+	end
+end
+
+-- [FLY COMPAT] Detecta se o Fly Gui está ativo (BodyVelocity/BodyGyro no localRoot)
+local function isFlyActiveOnLocalCharacter()
+	local char = LocalPlayer.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not root then return false end
+	for _, c in ipairs(root:GetChildren()) do
+		if c:IsA("BodyVelocity") or c:IsA("BodyGyro") or c:IsA("LinearVelocity") or c:IsA("AlignPosition") then
+			return true
+		end
+	end
+	return false
+end
+
+-- [FLY COMPAT] Pega a velocidade real do localRoot (se o Fly estiver aplicando)
+local function getLocalFlyVelocity()
+	local char = LocalPlayer.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not root then return Vector3.zero end
+	for _, c in ipairs(root:GetChildren()) do
+		if c:IsA("BodyVelocity") then
+			return c.Velocity
+		elseif c:IsA("LinearVelocity") then
+			return c.LinearVelocity
+		end
+	end
+	return root.AssemblyLinearVelocity
+end
+
+local function stopPossessingClone(restoreLocal, keepCurrentClonePos)
+	local previousEntry = possessedEntryRef
+	possessedCloneId = nil
+	possessedEntryRef = nil
+
+	if possessedBtnRef then
+		setBtnActiveState(possessedBtnRef, false)
+		possessedBtnRef = nil
+	end
+	if possessLoopConn then
+		possessLoopConn:Disconnect()
+		possessLoopConn = nil
+	end
+	if possessJumpConn then
+		possessJumpConn:Disconnect()
+		possessJumpConn = nil
+	end
+
+	if previousEntry then
+		if previousEntry.walkTrack and previousEntry.walkTrack.IsPlaying then
+			pcall(function() previousEntry.walkTrack:Stop(0.1) end)
+		end
+		if previousEntry.idleTrack and not previousEntry.idleTrack.IsPlaying then
+			pcall(function() previousEntry.idleTrack:Play(0.1) end)
+		end
+		if previousEntry.root and previousEntry.root.Parent then
+			pcall(function()
+				if not keepCurrentClonePos and previousEntry.savedCloneCFrame then
+					previousEntry.root.CFrame = previousEntry.savedCloneCFrame
+				end
+				previousEntry.root.AssemblyLinearVelocity = Vector3.zero
+				previousEntry.root.AssemblyAngularVelocity = Vector3.zero
+				previousEntry.root.Anchored = true
+			end)
+		end
+		if previousEntry.humanoid then
+			pcall(function()
+				previousEntry.humanoid:Move(Vector3.zero, false)
+				previousEntry.humanoid.WalkSpeed = 0
+				previousEntry.humanoid.JumpPower = 0
+			end)
+		end
+		previousEntry.savedCloneCFrame = nil
+	end
+
+	local char = LocalPlayer.Character
+	local localRoot = char and char:FindFirstChild("HumanoidRootPart")
+	local localHum = char and char:FindFirstChildOfClass("Humanoid")
+
+	if restoreLocal and localRoot then
+		pcall(function()
+			localRoot.Anchored = false
+			if possessedSavedLocalCFrame then
+				localRoot.CFrame = possessedSavedLocalCFrame
+			end
+		end)
+		stopCharacterRunningInPlace(char, localHum, localRoot, false)
+	end
+
+	possessedSavedLocalCFrame = nil
+	resetCameraToLocal()
+end
+
+local function getAnimId(character, humanoid, animType, fallbackR15, fallbackR6)
+	local animate = character:FindFirstChild("Animate")
+	if animate then
+		local folder = animate:FindFirstChild(animType)
+		if folder then
+			for _, child in ipairs(folder:GetChildren()) do
+				if child:IsA("Animation") and child.AnimationId ~= "" then
+					return child.AnimationId
+				end
+			end
+		end
+	end
+	if humanoid and humanoid.RigType == Enum.HumanoidRigType.R15 then
+		return fallbackR15
+	end
+	return fallbackR6
+end
+
+local function attachCloneOverheadMarker(cloneModel)
+	local adornee = cloneModel:FindFirstChild("Head") or cloneModel:FindFirstChild("HumanoidRootPart") or cloneModel.PrimaryPart
+	if not adornee then return end
+	local oldMarker = adornee:FindFirstChild("CloneOverheadMarker")
+	if oldMarker then pcall(function() oldMarker:Destroy() end) end
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "CloneOverheadMarker"
+	billboard.Adornee = adornee
+	billboard.Size = UDim2.new(0, 36, 0, 36)
+	billboard.StudsOffset = Vector3.new(0, 3, 0)
+	billboard.AlwaysOnTop = true
+	billboard.MaxDistance = 120
+	billboard.Parent = adornee
+	local icon = Instance.new("ImageLabel")
+	icon.Name = "MarkerIcon"
+	icon.Size = UDim2.new(1, 0, 1, 0)
+	icon.BackgroundTransparency = 1
+	icon.BorderSizePixel = 0
+	icon.Image = ICON_CLONE_MARKER
+	icon.ImageColor3 = Color3.fromRGB(255, 255, 255)
+	icon.ScaleType = Enum.ScaleType.Fit
+	icon.Parent = billboard
+end
+
+local function setupCloneAnimations(entry, sourceCharacter)
+	local humanoid = entry.humanoid
+	if not humanoid then return end
+	local clonedAnimate = entry.model:FindFirstChild("Animate")
+	if clonedAnimate then
+		pcall(function()
+			clonedAnimate.Disabled = true
+			clonedAnimate:Destroy()
+		end)
+	end
+	local animator = humanoid:FindFirstChildOfClass("Animator")
+	if not animator then
+		animator = Instance.new("Animator")
+		animator.Parent = humanoid
+	end
+	for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
+		pcall(function() track:Stop(0) end)
+	end
+	local idleId = getAnimId(sourceCharacter, humanoid, "idle", FALLBACK_IDLE_R15, FALLBACK_IDLE_R6)
+	local walkId = getAnimId(sourceCharacter, humanoid, "walk", FALLBACK_WALK_R15, FALLBACK_WALK_R6)
+	local idleAnim = Instance.new("Animation")
+	idleAnim.AnimationId = idleId
+	local okIdle, idleTrack = pcall(function() return animator:LoadAnimation(idleAnim) end)
+	if okIdle and idleTrack then
+		idleTrack.Priority = Enum.AnimationPriority.Idle
+		idleTrack.Looped = true
+		pcall(function() idleTrack:Play(0.1) end)
+		entry.idleTrack = idleTrack
+		entry.idleConn = idleTrack.Stopped:Connect(function()
+			if not isScriptDestroyed and entry.model and entry.model.Parent and possessedCloneId ~= entry.id then
+				pcall(function() idleTrack:Play(0.1) end)
+			end
+		end)
+	end
+	local walkAnim = Instance.new("Animation")
+	walkAnim.AnimationId = walkId
+	local okWalk, walkTrack = pcall(function() return animator:LoadAnimation(walkAnim) end)
+	if okWalk and walkTrack then
+		walkTrack.Priority = Enum.AnimationPriority.Movement
+		walkTrack.Looped = true
+		entry.walkTrack = walkTrack
+	end
+end
+
+local function removeCloneById(cloneId)
+	for i = #clones, 1, -1 do
+		local entry = clones[i]
+		if entry.id == cloneId then
+			if possessedCloneId == cloneId then
+				stopPossessingClone(true, true)
+			elseif activeCamCloneId == cloneId then
+				resetCameraToLocal()
+			end
+			if entry.idleConn then
+				entry.idleConn:Disconnect()
+				entry.idleConn = nil
+			end
+			if entry.rowFrame and entry.rowFrame.Parent then
+				pcall(function() entry.rowFrame:Destroy() end)
+			end
+			if entry.model and entry.model.Parent then
+				pcall(function() entry.model:Destroy() end)
+			end
+			table.remove(clones, i)
+			updateCanvasSize()
+			return
+		end
+	end
+end
+
+local function clearAllClones()
+	if possessedCloneId then
+		stopPossessingClone(true, true)
+	else
+		resetCameraToLocal()
+	end
+	for i = #clones, 1, -1 do
+		local entry = clones[i]
+		if entry.idleConn then
+			entry.idleConn:Disconnect()
+			entry.idleConn = nil
+		end
+		if entry.rowFrame and entry.rowFrame.Parent then
+			pcall(function() entry.rowFrame:Destroy() end)
+		end
+		if entry.model and entry.model.Parent then
+			pcall(function() entry.model:Destroy() end)
+		end
+		table.remove(clones, i)
+	end
+	nextCloneIndex = 1
+	updateCanvasSize()
+end
+
+local function destroyScriptCompletely()
+	if isScriptDestroyed then return end
+	isScriptDestroyed = true
+	clearAllClones()
+	resetCameraToLocal()
+	if charAddedConn then
+		charAddedConn:Disconnect()
+		charAddedConn = nil
+	end
+	if layoutConn then
+		layoutConn:Disconnect()
+		layoutConn = nil
+	end
+	if screenGui and screenGui.Parent then
+		pcall(function() screenGui:Destroy() end)
+	end
+	screenGui = nil
+end
+
+local function swapPositionWithClone(entry)
+	local char = LocalPlayer.Character
+	local localRoot = char and char:FindFirstChild("HumanoidRootPart")
+	local localHum = char and char:FindFirstChildOfClass("Humanoid")
+	local cloneRoot = entry.root
+	if not localRoot or not cloneRoot then return end
+	local wasPossessingThis = (possessedCloneId == entry.id)
+	if wasPossessingThis then
+		possessedCloneId = nil
+		possessedEntryRef = nil
+		if possessedBtnRef then
+			setBtnActiveState(possessedBtnRef, false)
+			possessedBtnRef = nil
+		end
+		if possessLoopConn then
+			possessLoopConn:Disconnect()
+			possessLoopConn = nil
+		end
+		if possessJumpConn then
+			possessJumpConn:Disconnect()
+			possessJumpConn = nil
+		end
+		if entry.walkTrack and entry.walkTrack.IsPlaying then
+			pcall(function() entry.walkTrack:Stop(0.1) end)
+		end
+		if entry.idleTrack and not entry.idleTrack.IsPlaying then
+			pcall(function() entry.idleTrack:Play(0.1) end)
+		end
+	end
+	local oldLocalCF = (wasPossessingThis and possessedSavedLocalCFrame) or localRoot.CFrame
+	local oldCloneCF = cloneRoot.CFrame
+	pcall(function()
+		cloneRoot.Anchored = true
+		localRoot.Anchored = false
+		localRoot.CFrame = oldCloneCF
+		cloneRoot.CFrame = oldLocalCF
+	end)
+	stopCharacterRunningInPlace(char, localHum, localRoot, false)
+	zeroCharacterVelocities(entry.model, cloneRoot)
+	possessedSavedLocalCFrame = nil
+	resetCameraToLocal()
+	triggerExternalCloseUi()
+end
+
+local function toggleViewClone(entry, camBtn)
+	local cam = Workspace.CurrentCamera
+	if not cam then return end
+	if activeCamCloneId == entry.id then
+		resetCameraToLocal()
+		return
+	end
+	if not entry.model or not entry.model.Parent then return end
+	local subject = entry.humanoid or entry.root
+	if not subject then return end
+	if activeCamBtnRef and activeCamBtnRef ~= camBtn then
+		setBtnActiveState(activeCamBtnRef, false)
+	end
+	activeCamCloneId = entry.id
+	activeCamBtnRef = camBtn
+	setBtnActiveState(camBtn, true)
+	cam.CameraType = Enum.CameraType.Custom
+	cam.CameraSubject = subject
+	if camDiedConn then
+		camDiedConn:Disconnect()
+		camDiedConn = nil
+	end
+	local localHum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+	if localHum then
+		camDiedConn = localHum.Died:Connect(function() resetCameraToLocal() end)
+	end
+end
+
+local function togglePossessClone(entry, possessBtn)
+	triggerExternalCloseUi()
+	if possessedCloneId == entry.id then
+		stopPossessingClone(true, true)
+		return
+	end
+	local char = LocalPlayer.Character
+	local localRoot = char and char:FindFirstChild("HumanoidRootPart")
+	local localHum = char and char:FindFirstChildOfClass("Humanoid")
+	local cloneRoot = entry.root
+	local cloneHum = entry.humanoid
+	if not localRoot or not cloneRoot or not cloneHum then return end
+	if possessedCloneId then
+		stopPossessingClone(true, true)
+	end
+	possessedCloneId = entry.id
+	possessedEntryRef = entry
+	possessedBtnRef = possessBtn
+	possessedSavedLocalCFrame = localRoot.CFrame
+	entry.savedCloneCFrame = cloneRoot.CFrame
+	setBtnActiveState(possessBtn, true)
+	stopCharacterRunningInPlace(char, localHum, localRoot, true)
+	pcall(function()
+		cloneRoot.Anchored = true
+		cloneRoot.AssemblyLinearVelocity = Vector3.zero
+		cloneRoot.AssemblyAngularVelocity = Vector3.zero
+		cloneHum.WalkSpeed = CLONE_WALK_SPEED
+		cloneHum.JumpPower = CLONE_JUMP_POWER
+		cloneHum.UseJumpPower = true
+	end)
+	if activeCamBtnRef then
+		setBtnActiveState(activeCamBtnRef, false)
+		activeCamBtnRef = nil
+	end
+	local cam = Workspace.CurrentCamera
+	if cam then
+		activeCamCloneId = entry.id
+		cam.CameraType = Enum.CameraType.Custom
+		cam.CameraSubject = cloneHum
+	end
+	if possessLoopConn then
+		possessLoopConn:Disconnect()
+		possessLoopConn = nil
+	end
+	local rayParams = RaycastParams.new()
+	rayParams.FilterType = Enum.RaycastFilterType.Exclude
+	local verticalVel = 0
+	local isGrounded = true
+	local gravity = Workspace.Gravity > 0 and Workspace.Gravity or 196.2
+
+	-- [FLY COMPAT] Estado pra sincronizar o clone com o Fly Gui
+	local flyWasActive = false
+	local lastFlyPos = nil
+	local lastFlyTime = os.clock()
+
+	possessLoopConn = RunService.RenderStepped:Connect(function(dt)
+		if isScriptDestroyed or possessedCloneId ~= entry.id or not entry.model or not entry.model.Parent or not entry.root then
+			stopPossessingClone(true, true)
+			return
+		end
+
+		local currentChar = LocalPlayer.Character
+		local currentHum = currentChar and currentChar:FindFirstChildOfClass("Humanoid")
+		local activeCam = Workspace.CurrentCamera
+		if not currentHum or not activeCam then return end
+
+		-- [FLY COMPAT] Se o Fly Gui estiver ativo no personagem local, sincroniza o clone
+		local flyNow = isFlyActiveOnLocalCharacter()
+		if flyNow then
+			if not flyWasActive then
+				-- Acabou de ativar o fly: libera o localRoot pra voar
+				local localRoot = currentChar and currentChar:FindFirstChild("HumanoidRootPart")
+				if localRoot then
+					pcall(function()
+						localRoot.Anchored = false
+					end)
+				end
+				lastFlyPos = entry.root.Position
+				lastFlyTime = os.clock()
+				flyWasActive = true
+			end
+
+			local localRoot = currentChar and currentChar:FindFirstChild("HumanoidRootPart")
+			if localRoot then
+				-- Aplica a MESMA velocidade do Fly ao clone
+				local flyVel = getLocalFlyVelocity()
+				local now = os.clock()
+				local dtSafe = math.max(dt, (now - lastFlyTime))
+				lastFlyTime = now
+				local nextPos = entry.root.Position + flyVel * dtSafe
+				entry.root.CFrame = CFrame.new(nextPos) * entry.root.CFrame.Rotation
+			end
+
+			-- Animações de voo (usa walk track como "voando")
+			if entry.walkTrack and not entry.walkTrack.IsPlaying then
+				pcall(function() entry.walkTrack:Play(0.1) end)
+			end
+			if entry.idleTrack and entry.idleTrack.IsPlaying then
+				pcall(function() entry.idleTrack:Stop(0.1) end)
+			end
+			return
+		elseif flyWasActive then
+			-- Fly acabou de desativar: volta ao controle normal do possess
+			flyWasActive = false
+			lastFlyPos = nil
+		end
+
+		-- [FLY COMPAT] Comportamento normal (chão) — só roda se o Fly NÃO estiver ativo
+		local rawMove = currentHum.MoveDirection
+		local worldMove = Vector3.zero
+		if rawMove.Magnitude > 0.05 then
+			local flatMove = Vector3.new(rawMove.X, 0, rawMove.Z)
+			if flatMove.Magnitude > 0.001 then
+				worldMove = flatMove.Unit
+			end
+		end
+
+		local currentPos = entry.root.Position
+		local nextPos = currentPos
+		if worldMove.Magnitude > 0.001 then
+			nextPos = nextPos + (worldMove * CLONE_WALK_SPEED * dt)
+		end
+
+		if not isGrounded or verticalVel > 0 then
+			verticalVel = verticalVel - (gravity * dt)
+			nextPos = nextPos + Vector3.new(0, verticalVel * dt, 0)
+		end
+
+		local excludeList = { entry.model }
+		if currentChar then table.insert(excludeList, currentChar) end
+		rayParams.FilterDescendantsInstances = excludeList
+
+		local hipHeight = (cloneHum.HipHeight > 0 and cloneHum.HipHeight) or 2.0
+		local rayOrigin = Vector3.new(nextPos.X, entry.root.Position.Y + 1.0, nextPos.Z)
+		local rayResult = Workspace:Raycast(rayOrigin, Vector3.new(0, -(hipHeight + 2.2), 0), rayParams)
+
+		if rayResult and verticalVel <= 0 then
+			local groundY = rayResult.Position.Y + hipHeight + 0.5
+			if nextPos.Y <= groundY then
+				nextPos = Vector3.new(nextPos.X, groundY, nextPos.Z)
+				verticalVel = 0
+				isGrounded = true
+			end
+		else
+			isGrounded = false
+		end
+
+		if worldMove.Magnitude > 0.001 then
+			entry.root.CFrame = CFrame.lookAt(nextPos, nextPos + worldMove)
+			if entry.walkTrack and not entry.walkTrack.IsPlaying then
+				pcall(function() entry.walkTrack:Play(0.1) end)
+			end
+			if entry.idleTrack and entry.idleTrack.IsPlaying then
+				pcall(function() entry.idleTrack:Stop(0.1) end)
+			end
+		else
+			entry.root.CFrame = CFrame.new(nextPos) * entry.root.CFrame.Rotation
+			if entry.walkTrack and entry.walkTrack.IsPlaying then
+				pcall(function() entry.walkTrack:Stop(0.1) end)
+			end
+			if entry.idleTrack and not entry.idleTrack.IsPlaying then
+				pcall(function() entry.idleTrack:Play(0.1) end)
+			end
+		end
+	end)
+
+	if possessJumpConn then possessJumpConn:Disconnect() end
+	possessJumpConn = UserInputService.JumpRequest:Connect(function()
+		if possessedCloneId ~= entry.id then return end
+		-- [FLY COMPAT] Não pula se estiver voando
+		if isFlyActiveOnLocalCharacter() then return end
+		if isGrounded then
+			verticalVel = CLONE_JUMP_POWER
+			isGrounded = false
+		end
+	end)
+end
+
+local function createPureIconBtn(parent, name, posX, sizePx, imageId)
+	local btn = Instance.new("ImageButton")
+	btn.Name = name
+	btn.Size = UDim2.new(0, sizePx, 0, sizePx)
+	btn.Position = UDim2.new(0, posX, 0.5, -math.floor(sizePx / 2))
+	btn.BackgroundTransparency = 1
+	btn.BorderSizePixel = 0
+	btn.Image = imageId
+	btn.ImageColor3 = Color3.fromRGB(255, 255, 255)
+	btn.ImageTransparency = TRANSPARENCY_NORMAL
+	btn.ScaleType = Enum.ScaleType.Fit
+	btn.Parent = parent
+	return btn
+end
+
+local function addCloneRow(entry)
+	if not scrollFrame then return end
+	local row = Instance.new("Frame")
+	row.Name = entry.name .. "_Row"
+	row.Size = UDim2.new(1, -8, 0, 38)
+	row.BackgroundTransparency = 1
+	row.BorderSizePixel = 0
+	row.Parent = scrollFrame
+	local nameBox = Instance.new("TextLabel")
+	nameBox.Name = "CloneNameBox"
+	nameBox.Size = UDim2.new(0, 126, 0, 34)
+	nameBox.Position = UDim2.new(0, 4, 0.5, -17)
+	nameBox.BackgroundColor3 = Color3.fromRGB(6, 6, 6)
+	nameBox.BorderColor3 = Color3.fromRGB(255, 255, 255)
+	nameBox.BorderSizePixel = 1
+	nameBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+	nameBox.Font = Enum.Font.Arcade
+	nameBox.TextSize = 15
+	nameBox.Text = entry.name
+	nameBox.Parent = row
+	local iconSize = 34
+	local gap = 6
+	local totalIconsWidth = (iconSize * 4) + (gap * 3)
+	local iconsContainer = Instance.new("Frame")
+	iconsContainer.Name = "PureIcons"
+	iconsContainer.Size = UDim2.new(0, totalIconsWidth, 0, iconSize)
+	iconsContainer.Position = UDim2.new(1, -totalIconsWidth - 4, 0.5, -math.floor(iconSize / 2))
+	iconsContainer.BackgroundTransparency = 1
+	iconsContainer.BorderSizePixel = 0
+	iconsContainer.Parent = row
+	local swapBtn = createPureIconBtn(iconsContainer, "SwapPosBtn", 0, iconSize, ICON_SWAP_POS)
+	local camBtn  = createPureIconBtn(iconsContainer, "ViewCamBtn", iconSize + gap, iconSize, ICON_VIEW_CAM)
+	local posBtn  = createPureIconBtn(iconsContainer, "PossessBtn", (iconSize + gap) * 2, iconSize, ICON_POSSESS)
+	local delBtn  = createPureIconBtn(iconsContainer, "DeleteBtn", (iconSize + gap) * 3, iconSize, ICON_DELETE_ONE)
+	swapBtn.MouseButton1Click:Connect(function() swapPositionWithClone(entry) end)
+	camBtn.MouseButton1Click:Connect(function() toggleViewClone(entry, camBtn) end)
+	posBtn.MouseButton1Click:Connect(function() togglePossessClone(entry, posBtn) end)
+	delBtn.MouseButton1Click:Connect(function() removeCloneById(entry.id) end)
+	entry.rowFrame = row
+	updateCanvasSize()
+end
+
+local function spawnNewClone()
+	if isScriptDestroyed then return end
+	local character = LocalPlayer.Character
+	local rootPart = character and character:FindFirstChild("HumanoidRootPart")
+	if not character or not rootPart then return end
+	local prevArchivable = character.Archivable
+	character.Archivable = true
+	local okClone, clone = pcall(function() return character:Clone() end)
+	character.Archivable = prevArchivable
+	if not okClone or not clone then return end
+	local id = nextCloneIndex
+	nextCloneIndex += 1
+	local cloneLabel = "Clone " .. tostring(id)
+	clone.Name = LocalPlayer.Name .. "_VisualClone_" .. tostring(id)
+	for _, desc in ipairs(clone:GetDescendants()) do
+		if desc:IsA("Script") or desc:IsA("LocalScript") or desc:IsA("ForceField") then
+			pcall(function() desc:Destroy() end)
+		elseif desc:IsA("BasePart") then
+			desc.Anchored = false
+			if desc.Name == "HumanoidRootPart" then
+				desc.CanCollide = false
+			else
+				desc.CanCollide = true
+			end
+			desc.Massless = true
+		end
+	end
+	local cloneHum = clone:FindFirstChildOfClass("Humanoid")
+	local cloneRoot = clone:FindFirstChild("HumanoidRootPart")
+	if cloneHum then
+		cloneHum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		pcall(function()
+			cloneHum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
+			cloneHum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
+		end)
+	end
+	clone.Parent = workspace
+	if cloneRoot then
+		local offsetZ = -4 - ((id - 1) * 1.5)
+		cloneRoot.CFrame = rootPart.CFrame * CFrame.new(0, 0, math.max(offsetZ, -14))
+		cloneRoot.Anchored = true
+	end
+	attachCloneOverheadMarker(clone)
+	local entry = {
+		id = id,
+		name = cloneLabel,
+		model = clone,
+		humanoid = cloneHum,
+		root = cloneRoot,
+		idleTrack = nil,
+		walkTrack = nil,
+		idleConn = nil,
+		rowFrame = nil,
+		savedCloneCFrame = nil,
+	}
+	setupCloneAnimations(entry, character)
+	table.insert(clones, entry)
+	addCloneRow(entry)
+end
+
+if charAddedConn then charAddedConn:Disconnect() end
+charAddedConn = LocalPlayer.CharacterAdded:Connect(function(newChar)
+	stopPossessingClone(false, true)
+	activeCamCloneId = nil
+	if activeCamBtnRef then
+		setBtnActiveState(activeCamBtnRef, false)
+		activeCamBtnRef = nil
+	end
+	local hum = newChar:WaitForChild("Humanoid", 10)
+	local cam = Workspace.CurrentCamera
+	if cam and hum then
+		cam.CameraType = Enum.CameraType.Custom
+		cam.CameraSubject = hum
+	end
+end)
+
+local parentGui = safeGetGuiParent()
+if not parentGui then return end
+local existingGui = parentGui:FindFirstChild("ProjectCloneV1Gui")
+if existingGui then pcall(function() existingGui:Destroy() end) end
+screenGui = Instance.new("ScreenGui")
+screenGui.Name = "ProjectCloneV1Gui"
+screenGui.ResetOnSpawn = false
+screenGui.DisplayOrder = 999
+screenGui.Parent = parentGui
+uiScale = Instance.new("UIScale")
+uiScale.Parent = screenGui
+updateUIScale()
+UserInputService:GetPropertyChangedSignal("TouchEnabled"):Connect(updateUIScale)
+screenGui:SetAttribute("SPWN_ManagedScriptID", "ProjectCloneV1_001")
+screenGui:SetAttribute("SPWN_ManagedScriptName", "PROJECT Clone V1")
+screenGui:SetAttribute("SPWN_ManagedScriptCategory", "UTILS")
+
+externalToggleBtn = Instance.new("ImageButton")
+externalToggleBtn.Name = "OpenToggleButton"
+externalToggleBtn.Size = UDim2.new(0, 54, 0, 54)
+externalToggleBtn.Position = UDim2.new(0.08, 0, 0.22, 0)
+externalToggleBtn.BackgroundTransparency = 1
+externalToggleBtn.BorderSizePixel = 0
+externalToggleBtn.Image = ICON_TOGGLE_UI
+externalToggleBtn.ImageColor3 = Color3.fromRGB(255, 255, 255)
+externalToggleBtn.ImageTransparency = TRANSPARENCY_NORMAL
+externalToggleBtn.ScaleType = Enum.ScaleType.Fit
+externalToggleBtn.Active = true
+externalToggleBtn.Draggable = true
+externalToggleBtn.Parent = screenGui
+
+mainFrame = Instance.new("Frame")
+mainFrame.Name = "MainFrame"
+mainFrame.Size = UDim2.new(0, 326, 0, 256)
+mainFrame.Position = UDim2.new(0.5, -163, 0.5, -128)
+mainFrame.BackgroundColor3 = Color3.fromRGB(6, 6, 6)
+mainFrame.BorderColor3 = Color3.fromRGB(255, 255, 255)
+mainFrame.BorderSizePixel = 2
+mainFrame.Visible = false
+mainFrame.Active = true
+mainFrame.Draggable = true
+mainFrame.Parent = screenGui
+
+local titleLabel = Instance.new("TextLabel")
+titleLabel.Name = "TitleLabel"
+titleLabel.Size = UDim2.new(1, -16, 0, 28)
+titleLabel.Position = UDim2.new(0, 8, 0, 8)
+titleLabel.BackgroundTransparency = 1
+titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+titleLabel.Font = Enum.Font.Arcade
+titleLabel.TextSize = 20
+titleLabel.Text = "PROJECT Clone V1"
+titleLabel.Parent = mainFrame
+
+local generateBtn = Instance.new("TextButton")
+generateBtn.Name = "GenerateCloneBtn"
+generateBtn.Size = UDim2.new(1, -24, 0, 32)
+generateBtn.Position = UDim2.new(0, 12, 0, 42)
+generateBtn.BackgroundColor3 = Color3.fromRGB(8, 8, 8)
+generateBtn.BorderColor3 = Color3.fromRGB(255, 255, 255)
+generateBtn.BorderSizePixel = 1
+generateBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+generateBtn.Font = Enum.Font.Arcade
+generateBtn.TextSize = 16
+generateBtn.Text = "Gerar Clone"
+generateBtn.Parent = mainFrame
+
+scrollFrame = Instance.new("ScrollingFrame")
+scrollFrame.Name = "ClonesScrollFrame"
+scrollFrame.Size = UDim2.new(1, -24, 1, -126)
+scrollFrame.Position = UDim2.new(0, 12, 0, 80)
+scrollFrame.BackgroundTransparency = 1
+scrollFrame.BorderSizePixel = 0
+scrollFrame.ScrollBarThickness = 3
+scrollFrame.ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255)
+scrollFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+scrollFrame.Parent = mainFrame
+
+uiListLayout = Instance.new("UIListLayout")
+uiListLayout.Padding = UDim.new(0, 6)
+uiListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+uiListLayout.Parent = scrollFrame
+layoutConn = uiListLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(updateCanvasSize)
+
+local clearAllBtn = Instance.new("TextButton")
+clearAllBtn.Name = "ClearAllClonesBtn"
+clearAllBtn.Size = UDim2.new(1, -24, 0, 32)
+clearAllBtn.Position = UDim2.new(0, 12, 1, -40)
+clearAllBtn.BackgroundColor3 = Color3.fromRGB(8, 8, 8)
+clearAllBtn.BorderColor3 = Color3.fromRGB(255, 255, 255)
+clearAllBtn.BorderSizePixel = 1
+clearAllBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+clearAllBtn.Font = Enum.Font.Arcade
+clearAllBtn.TextSize = 16
+clearAllBtn.Text = "APAGAR ALL CLONES"
+clearAllBtn.Parent = mainFrame
+
+local lastExternalClickTime = 0
+local pendingToggleTask = nil
+externalToggleBtn.MouseButton1Click:Connect(function()
+	if isScriptDestroyed then return end
+	local now = os.clock()
+	local delta = now - lastExternalClickTime
+	lastExternalClickTime = now
+	if delta <= DOUBLE_CLICK_WINDOW then
+		if pendingToggleTask then task.cancel(pendingToggleTask); pendingToggleTask = nil end
+		destroyScriptCompletely()
+		return
+	end
+	if pendingToggleTask then task.cancel(pendingToggleTask) end
+	pendingToggleTask = task.delay(DOUBLE_CLICK_WINDOW, function()
+		pendingToggleTask = nil
+		if isScriptDestroyed or not mainFrame then return end
+		setMainUiOpen(not mainFrame.Visible)
+	end)
+end)
+
+generateBtn.MouseButton1Click:Connect(function() spawnNewClone() end)
+clearAllBtn.MouseButton1Click:Connect(function() clearAllClones() end)
