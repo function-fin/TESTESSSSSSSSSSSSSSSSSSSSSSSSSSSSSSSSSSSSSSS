@@ -1,952 +1,988 @@
-local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
-local TweenService = game:GetService("TweenService")
-local HttpService = game:GetService("HttpService")
-local ChatService = game:GetService("Chat")
-local RunService = game:GetService("RunService")
-local MarketPlaceService = game:GetService("MarketplaceService")
-
 local CoreGui = game:GetService("CoreGui")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 local LocalPlayer = Players.LocalPlayer
 
-local WS_URL = "wss://free.blr2.piesocket.com/v3/1?api_key=nJwrvMLQ39lJLpcxH88UbwiV08uXKrqSV7zvC1Z4&notify_self=1"
-local CURRENT_SERVER_ID = (game.JobId ~= "" and game.JobId) or "STUDIO_SERVER"
-local SOUND_ID = "rbxassetid://1293433423"
-local DISCORD_LINK = "https://discord.gg/Zr2QwQ6ws"
+local TEXTURE_AVATAR_ID = "rbxassetid://95756254163657"
+local ICON_BUTTON_ID = "rbxassetid://130801048432319"
 
--- ===================== LOG DISCORD =====================
-local WebhookURL = "https://discord.com/api/webhooks/1575555206014570626/aQ5JmA7egnwLckXcAZq7h52rWj8LNnMpz_hN7fahb1YNqeldMtGoAiyQI1LQXVceuin3"
-
-local function GetExecutor()
-    return (identifyexecutor and identifyexecutor())
-        or (getexecutorname and getexecutorname())
-        or "Desconhecido"
+if not CoreGui:GetAttribute("AntiSitInitialized") then
+    CoreGui:SetAttribute("AntiSitInitialized", true)
+    CoreGui:SetAttribute("GlobalAntiSitActive", false)
+    CoreGui:SetAttribute("GlobalClickActive", false)
+    CoreGui:SetAttribute("GlobalAntiLagActive", false)
+    CoreGui:SetAttribute("GlobalAntiCollisionActive", false)
+    CoreGui:SetAttribute("GlobalFreezeActive", false)
+    CoreGui:SetAttribute("GlobalNoclipActive", false)
+    CoreGui:SetAttribute("GlobalShiftLockActive", false)
+    CoreGui:SetAttribute("GlobalAntiFlingActive", false)
 end
 
-local placeName = "Desconhecido"
-pcall(function()
-    placeName = MarketPlaceService:GetProductInfo(game.PlaceId).Name
+if CoreGui:FindFirstChild("HumanoidStatusGUI") then CoreGui.HumanoidStatusGUI:Destroy() end
+if CoreGui:FindFirstChild("SpwnCubESP_HUD") then CoreGui.SpwnCubESP_HUD:Destroy() end
+if CoreGui:FindFirstChild("OpenToggleGui") then CoreGui.OpenToggleGui:Destroy() end
+
+local function habilitarArrasto(frame)
+    local dragging, dragInput, dragStart, startPos
+    frame.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging, dragStart, startPos = true, input.Position, frame.Position
+            input.Changed:Connect(function() if input.UserInputState == Enum.UserInputState.End then dragging = false end end)
+        end
+    end)
+    frame.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then dragInput = input end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if input == dragInput and dragging then
+            local delta = input.Position - dragStart
+            frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
+    end)
+end
+
+-- ============================================================
+-- LOCALSCRIPT UNIFICADO (Veículos + No-Collision + Anti-Fling)
+-- ============================================================
+local CONFIG = {
+    Ativo = true,
+    IgnoreOwnVehicle = true,
+    ScanInterval = 0.25,
+    AntiFling = true,
+    VelocidadeMaximaLinear = 120,
+    VelocidadeMaximaAngular = 25,
+}
+
+local removedModels = {}
+local pendingQueue = {}
+local watchedContainers = {}
+local fallbackParts = {}
+local linkedVehicleChar = {}
+local Conexoes = {}
+local PlayerConstraints = {}
+
+local function matchesPlayerIdentifier(text)
+    local lower = string.lower(text)
+    local userLower = string.lower(LocalPlayer.Name)
+    local dispLower = string.lower(LocalPlayer.DisplayName)
+    if userLower ~= "" and string.find(lower, userLower, 1, true) then return true end
+    if dispLower ~= "" and string.find(lower, dispLower, 1, true) then return true end
+    return false
+end
+
+local function isOwnVehicle(model)
+    if not CONFIG.IgnoreOwnVehicle then return false end
+    if matchesPlayerIdentifier(model.Name) then return true end
+    local owner = model:FindFirstChild("Owner")
+    if owner then
+        if owner:IsA("ObjectValue") and owner.Value == LocalPlayer then return true end
+        if owner:IsA("StringValue") and matchesPlayerIdentifier(owner.Value) then return true end
+        if (owner:IsA("IntValue") or owner:IsA("NumberValue")) and owner.Value == LocalPlayer.UserId then return true end
+    end
+    local attrOwner = model:GetAttribute("Owner") or model:GetAttribute("Player")
+    if typeof(attrOwner) == "string" and matchesPlayerIdentifier(attrOwner) then
+        return true
+    elseif typeof(attrOwner) == "number" and attrOwner == LocalPlayer.UserId then
+        return true
+    end
+    local char = LocalPlayer.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if hum and hum.SeatPart and hum.SeatPart:IsDescendantOf(model) then return true end
+    return false
+end
+
+local function isVehicleModel(inst)
+    if not inst or not inst:IsA("Model") then return false end
+    local nameLower = string.lower(inst.Name)
+    local endsWithCar = string.sub(nameLower, -3) == "car"
+    local inVehiclesFolder = inst.Parent ~= nil and string.lower(inst.Parent.Name) == "vehicles"
+    local hasVehicleMarkers = inst:FindFirstChild("Config") ~= nil
+        or inst:FindFirstChild("Owner") ~= nil
+        or (inst.PrimaryPart ~= nil and string.lower(inst.PrimaryPart.Name) == "platform")
+    return endsWithCar or (inVehiclesFolder and (endsWithCar or hasVehicleMarkers))
+end
+
+local function getVehicleAncestor(inst)
+    local curr = inst
+    for _ = 1, 8 do
+        if not curr or curr == Workspace or curr == game then break end
+        if isVehicleModel(curr) then return curr end
+        curr = curr.Parent
+    end
+    return nil
+end
+
+local function linkVehicleBodyNoCollision(part, char)
+    if not char or linkedVehicleChar[part] == char then return end
+    linkedVehicleChar[part] = char
+    for _, bp in ipairs(char:GetChildren()) do
+        if bp:IsA("BasePart") then
+            pcall(function()
+                local ncc = Instance.new("NoCollisionConstraint")
+                ncc.Name = "NoVehicleCollision"
+                ncc.Part0 = part
+                ncc.Part1 = bp
+                ncc.Parent = part
+            end)
+        end
+    end
+end
+
+local function disarmAndDestroyVehicle(model)
+    if not CONFIG.Ativo or removedModels[model] then return end
+    if isOwnVehicle(model) then return end
+    removedModels[model] = true
+    for _, desc in ipairs(model:GetDescendants()) do
+        if desc:IsA("BasePart") then
+            pcall(function()
+                desc.CanCollide = false
+                desc.CanTouch = false
+                desc.AssemblyLinearVelocity = Vector3.zero
+                desc.AssemblyAngularVelocity = Vector3.zero
+                if desc:IsA("Seat") or desc:IsA("VehicleSeat") then desc.Disabled = true end
+            end)
+        elseif desc:IsA("TouchTransmitter") or desc:IsA("Weld") or desc:IsA("ManualWeld") then
+            pcall(function() desc:Destroy() end)
+        end
+    end
+    pcall(function() model:Destroy() end)
+end
+
+local function processCandidate(inst)
+    if not CONFIG.Ativo or not inst or not inst.Parent then return end
+    if isVehicleModel(inst) then
+        disarmAndDestroyVehicle(inst)
+        return
+    end
+    local veh = getVehicleAncestor(inst)
+    if veh then
+        disarmAndDestroyVehicle(veh)
+        return
+    end
+    if inst:IsA("BasePart") and (inst:IsA("VehicleSeat") or string.lower(inst.Name) == "platform") then
+        local parentVeh = getVehicleAncestor(inst)
+        if parentVeh and isOwnVehicle(parentVeh) then return end
+        fallbackParts[inst] = true
+        pcall(function()
+            inst.CanCollide = false
+            inst.CanTouch = false
+            if inst:IsA("VehicleSeat") then inst.Disabled = true end
+        end)
+        linkVehicleBodyNoCollision(inst, LocalPlayer.Character)
+    end
+end
+
+local function enqueue(inst)
+    if not inst or pendingQueue[inst] then return end
+    pendingQueue[inst] = true
+    task.defer(function()
+        pendingQueue[inst] = nil
+        processCandidate(inst)
+    end)
+end
+
+local function hookContainer(container)
+    if watchedContainers[container] then return end
+    watchedContainers[container] = true
+    for _, child in ipairs(container:GetChildren()) do enqueue(child) end
+    table.insert(Conexoes, container.ChildAdded:Connect(function(child)
+        enqueue(child)
+        if string.lower(child.Name) == "vehicles" then hookContainer(child) end
+    end))
+    table.insert(Conexoes, container.DescendantAdded:Connect(function(desc) enqueue(desc) end))
+end
+
+local function limparPlayerConstraints()
+    for _, constraint in ipairs(PlayerConstraints) do
+        if constraint and constraint.Parent then constraint:Destroy() end
+    end
+    table.clear(PlayerConstraints)
+end
+
+local function obterPartesBase(character)
+    local partes = {}
+    if not character then return partes end
+    for _, obj in ipairs(character:GetDescendants()) do
+        if obj:IsA("BasePart") then table.insert(partes, obj) end
+    end
+    return partes
+end
+
+local function aplicarSemColisaoEntrePersonagens(meuChar, outroChar)
+    if not meuChar or not outroChar or meuChar == outroChar then return end
+    local minhasPartes = obterPartesBase(meuChar)
+    local outrasPartes = obterPartesBase(outroChar)
+    for _, minhaParte in ipairs(minhasPartes) do
+        for _, outraParte in ipairs(outrasPartes) do
+            local jaExiste = false
+            for _, child in ipairs(minhaParte:GetChildren()) do
+                if child:IsA("NoCollisionConstraint") and child.Part1 == outraParte then
+                    jaExiste = true
+                    break
+                end
+            end
+            if not jaExiste then
+                local ncc = Instance.new("NoCollisionConstraint")
+                ncc.Name = "NoPlayerCollision"
+                ncc.Part0 = minhaParte
+                ncc.Part1 = outraParte
+                ncc.Parent = minhaParte
+                table.insert(PlayerConstraints, ncc)
+            end
+        end
+    end
+end
+
+local function sincronizarTodosJogadores()
+    local meuChar = LocalPlayer.Character
+    if not meuChar then return end
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character then
+            aplicarSemColisaoEntrePersonagens(meuChar, player.Character)
+        end
+    end
+end
+
+local function registrarJogador(player)
+    if player == LocalPlayer then return end
+    local conn = player.CharacterAdded:Connect(function(char)
+        task.wait(0.2)
+        if CONFIG.Ativo and LocalPlayer.Character then
+            aplicarSemColisaoEntrePersonagens(LocalPlayer.Character, char)
+        end
+    end)
+    table.insert(Conexoes, conn)
+end
+
+for _, player in ipairs(Players:GetPlayers()) do registrarJogador(player) end
+table.insert(Conexoes, Players.PlayerAdded:Connect(registrarJogador))
+table.insert(Conexoes, LocalPlayer.CharacterAdded:Connect(function()
+    task.wait(0.2)
+    limparPlayerConstraints()
+    table.clear(linkedVehicleChar)
+    if CONFIG.Ativo then sincronizarTodosJogadores() end
+end))
+
+hookContainer(Workspace)
+local existingVehicles = Workspace:FindFirstChild("Vehicles")
+if existingVehicles then hookContainer(existingVehicles) end
+
+for _, desc in ipairs(Workspace:GetDescendants()) do
+    if string.lower(desc.Name) == "vehicles" then
+        hookContainer(desc)
+    elseif isVehicleModel(desc) then
+        disarmAndDestroyVehicle(desc)
+    end
+end
+
+sincronizarTodosJogadores()
+
+-- Loop de física unificado (No-Collision, Anti-Fling e fallback)
+table.insert(Conexoes, RunService.Stepped:Connect(function()
+    if not CONFIG.Ativo then return end
+    local meuChar = LocalPlayer.Character
+    local root = meuChar and meuChar:FindFirstChild("HumanoidRootPart")
+
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character then
+            for _, part in ipairs(player.Character:GetDescendants()) do
+                if part:IsA("BasePart") and part.CanCollide then part.CanCollide = false end
+            end
+        end
+    end
+
+    if CONFIG.AntiFling and root and root:IsA("BasePart") then
+        local angVel = root.AssemblyAngularVelocity
+        if angVel.Magnitude > CONFIG.VelocidadeMaximaAngular then
+            root.AssemblyAngularVelocity = Vector3.zero
+        end
+        local linVel = root.AssemblyLinearVelocity
+        local velHorizontal = Vector3.new(linVel.X, 0, linVel.Z)
+        if velHorizontal.Magnitude > CONFIG.VelocidadeMaximaLinear then
+            root.AssemblyLinearVelocity = Vector3.new(0, math.clamp(linVel.Y, -100, 60), 0)
+        end
+        -- Neutraliza fling nas demais partes do personagem
+        for _, part in ipairs(meuChar:GetDescendants()) do
+            if part:IsA("BasePart") and part ~= root then
+                if part.AssemblyLinearVelocity.Magnitude > CONFIG.VelocidadeMaximaLinear then
+                    part.AssemblyLinearVelocity = Vector3.zero
+                end
+                if part.AssemblyAngularVelocity.Magnitude > CONFIG.VelocidadeMaximaAngular then
+                    part.AssemblyAngularVelocity = Vector3.zero
+                end
+            end
+        end
+    end
+
+    for part in pairs(fallbackParts) do
+        if part and part.Parent then
+            pcall(function()
+                part.CanCollide = false
+                part.CanTouch = false
+                if part:IsA("VehicleSeat") then part.Disabled = true end
+            end)
+            linkVehicleBodyNoCollision(part, meuChar)
+        else
+            fallbackParts[part] = nil
+            linkedVehicleChar[part] = nil
+        end
+    end
+end))
+
+local accum = 0
+table.insert(Conexoes, RunService.Heartbeat:Connect(function(dt)
+    if not CONFIG.Ativo then return end
+    accum += dt
+    if accum >= CONFIG.ScanInterval then
+        accum = 0
+        local vehFolder = Workspace:FindFirstChild("Vehicles")
+        if vehFolder then
+            if not watchedContainers[vehFolder] then hookContainer(vehFolder) end
+            for _, child in ipairs(vehFolder:GetChildren()) do
+                if isVehicleModel(child) and not removedModels[child] then
+                    disarmAndDestroyVehicle(child)
+                end
+            end
+        end
+    end
+end))
+
+-- ============================================================
+-- SISTEMA DE ATRIBUTOS -> CONFIG
+-- ============================================================
+CoreGui:GetAttributeChangedSignal("GlobalAntiFlingActive"):Connect(function()
+    CONFIG.AntiFling = CoreGui:GetAttribute("GlobalAntiFlingActive")
+end)
+CONFIG.AntiFling = CoreGui:GetAttribute("GlobalAntiFlingActive")
+
+-- ============================================================
+-- FUNÇÕES ORIGINAIS (Anti-Sit, ShiftLock, Freeze, AntiCol, etc.)
+-- ============================================================
+local antiSitConnections = {}
+
+local function resetSitting()
+    for _, conn in ipairs(antiSitConnections) do if conn and conn.Connected then conn:Disconnect() end end
+    antiSitConnections = {}
+    local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+    if hum then hum:SetStateEnabled(Enum.HumanoidStateType.Seated, true) end
+end
+
+local function activateAntiSit()
+    resetSitting()
+    local function preventSitting(humanoid)
+        if not humanoid then return end
+        if humanoid.Sit then humanoid.Sit = false humanoid:ChangeState(Enum.HumanoidStateType.GettingUp) end
+        humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
+        table.insert(antiSitConnections, humanoid.StateChanged:Connect(function(_, newState)
+            if newState == Enum.HumanoidStateType.Seated and CoreGui:GetAttribute("GlobalAntiSitActive") then
+                humanoid.Sit = false humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+            end
+        end))
+    end
+    table.insert(antiSitConnections, LocalPlayer.CharacterAdded:Connect(function(char) preventSitting(char:WaitForChild("Humanoid")) end))
+    if LocalPlayer.Character then preventSitting(LocalPlayer.Character:FindFirstChildOfClass("Humanoid")) end
+end
+
+RunService.Heartbeat:Connect(function()
+    if CoreGui:GetAttribute("GlobalAntiSitActive") then
+        local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        if hum then
+            hum:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
+            if hum.Sit then hum.Sit = false end
+        end
+    end
 end)
 
-local httpRequest = (syn and syn.request) or (http and http.request) or http_request or request
+CoreGui:GetAttributeChangedSignal("GlobalAntiSitActive"):Connect(function()
+    if CoreGui:GetAttribute("GlobalAntiSitActive") then activateAntiSit() else resetSitting() end
+end)
+if CoreGui:GetAttribute("GlobalAntiSitActive") then activateAntiSit() end
 
-local function EnviarLogDiscord()
-    if not httpRequest or WebhookURL == "" then return end
+RunService.Stepped:Connect(function()
+    if CoreGui:GetAttribute("GlobalNoclipActive") then
+        local char = LocalPlayer.Character
+        if char then
+            for _, part in ipairs(char:GetDescendants()) do
+                if part:IsA("BasePart") then part.CanCollide = false end
+            end
+        end
+    end
+end)
 
-    local payloadData = {
-        ["username"] = "SPWN CLIENT",
-        ["embeds"] = {
-            {
-                ["title"] = "SPWN CLIENT Executed",
-                ["description"] = "SPWN CLIENT Menu has been executed",
-                ["color"] = 16777215,
-                ["fields"] = {
-                    { ["name"] = "Player", ["value"] = "```" .. tostring(LocalPlayer.Name) .. "```", ["inline"] = false },
-                    { ["name"] = "User ID", ["value"] = "```" .. tostring(LocalPlayer.UserId) .. "```", ["inline"] = false },
-                    { ["name"] = "Account Age", ["value"] = "```" .. tostring(LocalPlayer.AccountAge) .. " days```", ["inline"] = false },
-                    { ["name"] = "Executor", ["value"] = "```" .. tostring(GetExecutor()) .. "```", ["inline"] = false },
-                    { ["name"] = "Game", ["value"] = "```" .. tostring(placeName) .. "```", ["inline"] = false },
-                    { ["name"] = "Place ID", ["value"] = "```" .. tostring(game.PlaceId) .. "```", ["inline"] = false }
-                },
-                ["footer"] = {
-                    ["text"] = "SPWN Logs || System by: CHROLLO"
-                }
-            }
-        }
-    }
+local shiftLockDeathConn = nil
+local function restaurarEstadoShiftLockNormal()
+    UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+    local char = LocalPlayer.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if hum then
+        hum.AutoRotate = true
+        hum.CameraOffset = Vector3.new(0, 0, 0)
+    end
+end
 
-    local success, payload = pcall(function()
-        return HttpService:JSONEncode(payloadData)
-    end)
-
-    if not success then return end
-
-    task.spawn(function()
-        pcall(function()
-            httpRequest({
-                Url = WebhookURL,
-                Method = "POST",
-                Headers = {
-                    ["Content-Type"] = "application/json"
-                },
-                Body = payload
-            })
+local function conectarMorteShiftLock(char)
+    if shiftLockDeathConn then shiftLockDeathConn:Disconnect() shiftLockDeathConn = nil end
+    if not char then return end
+    local hum = char:FindFirstChildOfClass("Humanoid") or char:WaitForChild("Humanoid", 10)
+    if hum then
+        shiftLockDeathConn = hum.Died:Connect(function()
+            CoreGui:SetAttribute("GlobalShiftLockActive", false)
+            restaurarEstadoShiftLockNormal()
         end)
-    end)
-end
--- ========================================================
-
-if CoreGui:FindFirstChild("PrivateChatUI") then
-	CoreGui.PrivateChatUI:Destroy()
+    end
 end
 
-local COLORS = {
-	PanelBlack = Color3.fromRGB(0, 0, 0),
-	CardDark = Color3.fromRGB(16, 16, 16),
-	BlackInput = Color3.fromRGB(0, 0, 0),
-	White = Color3.fromRGB(255, 255, 255),
-	SubText = Color3.fromRGB(170, 170, 170),
-	BorderDim = Color3.fromRGB(115, 115, 115),
-	ToggleOffBg = Color3.fromRGB(58, 58, 58),
-	ToggleOnBg = Color3.fromRGB(220, 220, 220),
-	ToggleKnobOff = Color3.fromRGB(255, 255, 255),
-	ToggleKnobOn = Color3.fromRGB(20, 20, 20),
-	PrivatePink = Color3.fromRGB(255, 100, 200)
-}
+if LocalPlayer.Character then conectarMorteShiftLock(LocalPlayer.Character) end
+LocalPlayer.CharacterAdded:Connect(function(char) conectarMorteShiftLock(char) end)
 
-local ICONS = {
-	Config = "rbxassetid://122647049137802",
-	SunHeader = "rbxassetid://77667780640343",
-	PowerOff = "rbxassetid://129423512956533",
-	Bell = "rbxassetid://106054450773402",
-	CopyText = "rbxassetid://89696314837335",
-	Freeze = "rbxassetid://121256149182197",
-	ClosePV = "rbxassetid://94498250014385",
-	Discord = "rbxassetid://133002472782162"
-}
+CoreGui:GetAttributeChangedSignal("GlobalShiftLockActive"):Connect(function()
+    if not CoreGui:GetAttribute("GlobalShiftLockActive") then restaurarEstadoShiftLockNormal() end
+end)
 
-local ChatSettings = {
-	Notifications = true,
-	CopyText = false,
-	FreezeChat = false
-}
+RunService.RenderStepped:Connect(function()
+    if not CoreGui:GetAttribute("GlobalShiftLockActive") then return end
+    local char = LocalPlayer.Character
+    local camera = workspace.CurrentCamera
+    if not char or not camera then return end
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    local rootPart = char:FindFirstChild("HumanoidRootPart")
+    if hum and rootPart and hum.Health > 0 then
+        UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+        hum.CameraOffset = Vector3.new(0, 0, 0)
+        hum.AutoRotate = false
+        local _, yAngle, _ = camera.CFrame:ToEulerAnglesYXZ()
+        rootPart.CFrame = CFrame.new(rootPart.Position) * CFrame.Angles(0, yAngle, 0)
+    end
+end)
 
-local mutedPlayers = {}
-local messagesByUser = {}
-local currentPrivateTarget = nil
+local idleStartTime = nil
+RunService.Heartbeat:Connect(function()
+    if CoreGui:GetAttribute("GlobalFreezeActive") then
+        local char = LocalPlayer.Character
+        if char then
+            local rootPart = char:FindFirstChild("HumanoidRootPart")
+            local hum = char:FindFirstChildOfClass("Humanoid")
+            if rootPart and hum then
+                if hum.MoveDirection.Magnitude > 0 then
+                    if rootPart.Anchored then rootPart.Anchored = false end
+                    idleStartTime = nil
+                else
+                    if not rootPart.Anchored then
+                        if idleStartTime == nil then
+                            idleStartTime = os.clock()
+                        elseif (os.clock() - idleStartTime) >= 1.0 then
+                            rootPart.Anchored = true
+                        end
+                    end
+                end
+            end
+        end
+    end
+end)
 
+CoreGui:GetAttributeChangedSignal("GlobalFreezeActive"):Connect(function()
+    if not CoreGui:GetAttribute("GlobalFreezeActive") then
+        idleStartTime = nil
+        local char = LocalPlayer.Character
+        if char then
+            local rootPart = char:FindFirstChild("HumanoidRootPart")
+            if rootPart then rootPart.Anchored = false end
+        end
+    end
+end)
+
+local antiCollisionData = {}
+local antiCollisionConnection = nil
+
+local function processarPartAntiColisao(part)
+    if not CoreGui:GetAttribute("GlobalAntiCollisionActive") then return end
+    if part:IsA("BasePart") and not part.Anchored and antiCollisionData[part] == nil then
+        antiCollisionData[part] = part.CanCollide
+        part.CanCollide = false
+    end
+end
+
+local function desativarAntiColisao()
+    if antiCollisionConnection then antiCollisionConnection:Disconnect() antiCollisionConnection = nil end
+    for part, originalCanCollide in pairs(antiCollisionData) do
+        if part and part.Parent then pcall(function() part.CanCollide = originalCanCollide end) end
+    end
+    antiCollisionData = {}
+end
+
+local function ativarAntiColisao()
+    desativarAntiColisao()
+    for _, objeto in ipairs(workspace:GetDescendants()) do processarPartAntiColisao(objeto) end
+    antiCollisionConnection = workspace.DescendantAdded:Connect(function(objeto) processarPartAntiColisao(objeto) end)
+end
+
+local function sincronizarAntiColisao()
+    if CoreGui:GetAttribute("GlobalAntiCollisionActive") then ativarAntiColisao() else desativarAntiColisao() end
+end
+
+CoreGui:GetAttributeChangedSignal("GlobalAntiCollisionActive"):Connect(sincronizarAntiColisao)
+if CoreGui:GetAttribute("GlobalAntiCollisionActive") then task.spawn(sincronizarAntiColisao) end
+
+local ItensDaBomba = { ["Bomb"] = true, ["NukeBomb1"] = true, ["NukeBomb2"] = true, ["sire1"] = true, ["Fire"] = true }
+local ClassesDoLag = { ["Sound"] = true, ["ParticleEmitter"] = true, ["Explosion"] = true }
+
+local function neutralizarBomba(objeto)
+    if not CoreGui:GetAttribute("GlobalAntiLagActive") or not objeto or not objeto.Parent then return end
+    if LocalPlayer.Character and objeto:IsDescendantOf(LocalPlayer.Character) then return end
+    local nome, classe = objeto.Name, objeto.ClassName
+    if ItensDaBomba[nome] or ClassesDoLag[classe] then
+        local touchInterest = objeto:FindFirstChildOfClass("TouchInterest")
+        if touchInterest then touchInterest:Destroy() end
+        if objeto:IsA("BasePart") and nome ~= "Fire" then
+            objeto.Transparency, objeto.CanCollide, objeto.Size = 1, false, Vector3.zero
+        elseif ClassesDoLag[classe] or nome == "Fire" or nome == "sire1" then
+            if objeto:IsA("Sound") then objeto.Volume = 0 objeto:Stop() end
+            pcall(function() objeto:Destroy() end)
+        end
+    end
+end
+
+workspace.DescendantAdded:Connect(neutralizarBomba)
+local function aplicarAntiLagInicial()
+    if CoreGui:GetAttribute("GlobalAntiLagActive") then
+        local descendants = workspace:GetDescendants()
+        for i = 1, #descendants do neutralizarBomba(descendants[i]) end
+    end
+end
+CoreGui:GetAttributeChangedSignal("GlobalAntiLagActive"):Connect(aplicarAntiLagInicial)
+if CoreGui:GetAttribute("GlobalAntiLagActive") then task.spawn(aplicarAntiLagInicial) end
+
+local DISTANCIA_DESPERTADA = math.huge
+local clickConnection = nil
+local function expandirBotoesExistentes(estado)
+    local distancia = estado and DISTANCIA_DESPERTADA or 32
+    for _, objeto in pairs(workspace:GetDescendants()) do
+        if objeto:IsA("ClickDetector") or objeto:IsA("ProximityPrompt") then
+            objeto.MaxActivationDistance = distancia
+        end
+    end
+end
+local function gerenciarClick1e30()
+    local ativo = CoreGui:GetAttribute("GlobalClickActive")
+    if clickConnection then clickConnection:Disconnect() clickConnection = nil end
+    if ativo then
+        expandirBotoesExistentes(true)
+        clickConnection = workspace.DescendantAdded:Connect(function(objeto)
+            if objeto:IsA("ClickDetector") or objeto:IsA("ProximityPrompt") then
+                objeto.MaxActivationDistance = DISTANCIA_DESPERTADA
+            end
+        end)
+        task.spawn(function()
+            while CoreGui:GetAttribute("GlobalClickActive") do
+                pcall(function()
+                    local setProp = sethiddenproperty or set_hidden_property or sethp
+                    if setProp then
+                        setProp(LocalPlayer, "SimulationRadius", 1e30)
+                        setProp(LocalPlayer, "MaxSimulationRadius", 1e30)
+                    elseif setsimulationradius then
+                        setsimulationradius(1e30)
+                    end
+                end)
+                RunService.RenderStepped:Wait()
+            end
+        end)
+    else
+        expandirBotoesExistentes(false)
+    end
+end
+CoreGui:GetAttributeChangedSignal("GlobalClickActive"):Connect(gerenciarClick1e30)
+if CoreGui:GetAttribute("GlobalClickActive") then task.spawn(gerenciarClick1e30) end
+
+-- ============================================================
+-- PAINEL PRINCIPAL (Design atualizado conforme imagem)
+-- ============================================================
 local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "PrivateChatUI"
+ScreenGui.Name = "HumanoidStatusGUI"
 ScreenGui.ResetOnSpawn = false
+ScreenGui.IgnoreGuiInset = true
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ScreenGui.Parent = CoreGui
 
--- Dispara o log assim que a UI é criada
-EnviarLogDiscord()
+ScreenGui:SetAttribute("SPWN_ManagedScriptID", "HumanoidStatusScript")
+ScreenGui:SetAttribute("SPWN_ManagedScriptName", "Humanoid Status Panel")
+ScreenGui:SetAttribute("SPWN_ManagedScriptCategory", "Humanoid Status Panel")
 
-local uiScale = Instance.new("UIScale")
-uiScale.Parent = ScreenGui
+local UiScale = Instance.new("UIScale", ScreenGui)
+local function UpdateUIScale()
+    if not UserInputService.TouchEnabled then
+        UiScale.Scale = 1.9
+    else
+        UiScale.Scale = 1.0
+    end
+end
+UpdateUIScale()
+UserInputService:GetPropertyChangedSignal("TouchEnabled"):Connect(UpdateUIScale)
 
-local function updateUIScale()
-	if not UserInputService.TouchEnabled then
-		uiScale.Scale = 1.7
-	else
-		uiScale.Scale = 1.0
-	end
+local function create(className, properties)
+    local inst = Instance.new(className)
+    for k, v in pairs(properties) do inst[k] = v end
+    return inst
 end
 
-updateUIScale()
-UserInputService:GetPropertyChangedSignal("TouchEnabled"):Connect(updateUIScale)
+local MainFrameBorder = create("Frame", {
+    Name = "MainFrameBorder",
+    Size = UDim2.fromOffset(280, 330),
+    Position = UDim2.new(0.5, -140, 0.5, -165),
+    BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+    BorderSizePixel = 0,
+    Active = true,
+    Parent = ScreenGui
+})
 
-local NotificationSound = Instance.new("Sound")
-NotificationSound.SoundId = SOUND_ID
-NotificationSound.Volume = 1
-NotificationSound.Parent = ScreenGui
+local MainFrame = create("Frame", {
+    Name = "MainFrame",
+    Size = UDim2.new(1, -6, 1, -6),
+    Position = UDim2.fromOffset(3, 3),
+    BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+    BorderSizePixel = 0,
+    ZIndex = 2,
+    Parent = MainFrameBorder
+})
 
-local function EscapeRichText(text)
-	if not text then return "" end
-	text = tostring(text)
-	text = text:gsub("&", "&amp;")
-	text = text:gsub("<", "&lt;")
-	text = text:gsub(">", "&gt;")
-	text = text:gsub('"', "&quot;")
-	text = text:gsub("'", "&#39;")
-	return text
+create("TextLabel", {
+    Name = "TitleLabel",
+    Size = UDim2.new(1, 0, 0, 35),
+    Position = UDim2.fromOffset(0, 6),
+    BackgroundTransparency = 1,
+    Text = "VIEW STATUS HUMANOID",
+    TextColor3 = Color3.fromRGB(255, 255, 255),
+    Font = Enum.Font.Arcade,
+    TextSize = 22,
+    ZIndex = 3,
+    Parent = MainFrame
+})
+
+create("ImageLabel", {
+    Name = "AvatarImage",
+    Size = UDim2.fromOffset(105, 175),
+    Position = UDim2.fromOffset(155, 55),
+    BackgroundTransparency = 1,
+    Image = TEXTURE_AVATAR_ID,
+    ZIndex = 3,
+    Parent = MainFrame
+})
+
+local ScrollContainer = create("ScrollingFrame", {
+    Name = "ScrollContainer",
+    Size = UDim2.fromOffset(135, 190),
+    Position = UDim2.fromOffset(8, 55),
+    BackgroundTransparency = 1,
+    BorderSizePixel = 0,
+    ScrollBarThickness = 3,
+    ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255),
+    CanvasSize = UDim2.new(0, 0, 0, 300),
+    ZIndex = 3,
+    Parent = MainFrame
+})
+
+local ButtonContainer = create("Frame", {
+    Name = "ButtonContainer",
+    Size = UDim2.new(1, -8, 1, 0),
+    Position = UDim2.fromOffset(0, 0),
+    BackgroundTransparency = 1,
+    ZIndex = 3,
+    Parent = ScrollContainer
+})
+create("UIListLayout", {
+    Padding = UDim.new(0, 6),
+    SortOrder = Enum.SortOrder.LayoutOrder,
+    Parent = ButtonContainer
+})
+
+local function criarBotaoMenu(nome, texto, ordem, bloqueado)
+    local btn = create("TextButton", {
+        Name = nome,
+        Size = UDim2.new(1, 0, 0, 30),
+        BorderSizePixel = 0,
+        Text = texto,
+        Font = Enum.Font.SourceSansBold,
+        TextSize = 14,
+        LayoutOrder = ordem,
+        ZIndex = 4,
+        BackgroundColor3 = bloqueado and Color3.fromRGB(24, 24, 24) or Color3.fromRGB(45, 45, 45),
+        TextColor3 = bloqueado and Color3.fromRGB(90, 90, 90) or Color3.fromRGB(255, 255, 255),
+        AutoButtonColor = not bloqueado,
+        Parent = ButtonContainer
+    })
+    -- Borda branca (seleção/ativo) igual à imagem
+    local stroke = Instance.new("UIStroke")
+    stroke.Name = "SelectionStroke"
+    stroke.Color = Color3.fromRGB(255, 255, 255)
+    stroke.Thickness = 1.5
+    stroke.Transparency = 1 -- começa invisível (OFF)
+    stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    stroke.Parent = btn
+    return btn
 end
 
-local function CleanInvisibleChars(str)
-	if not str then return "" end
-	return tostring(str):gsub("[%z\1-\9\11\12\14-\31]", "")
+local function setBotaoSelecionado(btn, selecionado)
+    local stroke = btn:FindFirstChild("SelectionStroke")
+    if stroke then
+        stroke.Transparency = selecionado and 0 or 1
+    end
 end
 
-local function NormalizeStandaloneSeconds(text)
-	local str = tostring(text or "")
-	return (str:gsub("^%s*segundos%s*$", "s"))
+local BtnAntiLag   = criarBotaoMenu("BtnAntiLag", CoreGui:GetAttribute("GlobalAntiLagActive") and "Anti Lag (ON)" or "Anti Lag (OFF)", 1, false)
+local BtnAntiSit   = criarBotaoMenu("BtnAntiSit", CoreGui:GetAttribute("GlobalAntiSitActive") and "Anti Sit (On)" or "Anti Sit (Off)", 2, false)
+local BtnClick     = criarBotaoMenu("BtnClick", CoreGui:GetAttribute("GlobalClickActive") and "Click 1e30 (ON)" or "Click 1e30 (OFF)", 3, false)
+local BtnAntiCol   = criarBotaoMenu("BtnAntiCol", CoreGui:GetAttribute("GlobalAntiCollisionActive") and "Anti Colisão (ON)" or "Anti Colisão (OFF)", 4, false)
+local BtnFreeze    = criarBotaoMenu("BtnFreeze", CoreGui:GetAttribute("GlobalFreezeActive") and "Freeze (ON)" or "Freeze (OFF)", 5, false)
+local BtnNoclip    = criarBotaoMenu("BtnNoclip", CoreGui:GetAttribute("GlobalNoclipActive") and "Noclip (ON)" or "Noclip (OFF)", 6, false)
+local BtnShiftLock = criarBotaoMenu("BtnShiftLock", CoreGui:GetAttribute("GlobalShiftLockActive") and "Shift Lock (ON)" or "Shift Lock (OFF)", 7, false)
+local BtnAntiFling = criarBotaoMenu("BtnAntiFling", CoreGui:GetAttribute("GlobalAntiFlingActive") and "Anti Fling (ON)" or "Anti Fling (OFF)", 8, false)
+
+-- Atualiza seleção visual dos botões conforme atributos
+local function atualizarSelecaoBotao(btn, attr)
+    setBotaoSelecionado(btn, CoreGui:GetAttribute(attr) == true)
 end
 
-local recentMessages = {}
-local DEDUP_WINDOW = 3
+atualizarSelecaoBotao(BtnAntiLag, "GlobalAntiLagActive")
+atualizarSelecaoBotao(BtnAntiSit, "GlobalAntiSitActive")
+atualizarSelecaoBotao(BtnClick, "GlobalClickActive")
+atualizarSelecaoBotao(BtnAntiCol, "GlobalAntiCollisionActive")
+atualizarSelecaoBotao(BtnFreeze, "GlobalFreezeActive")
+atualizarSelecaoBotao(BtnNoclip, "GlobalNoclipActive")
+atualizarSelecaoBotao(BtnShiftLock, "GlobalShiftLockActive")
+atualizarSelecaoBotao(BtnAntiFling, "GlobalAntiFlingActive")
 
-local function IsDuplicate(username, msg)
-	local sig = tostring(username) .. "|" .. tostring(msg)
-	local now = os.clock()
-	for k, t in pairs(recentMessages) do
-		if now - t > DEDUP_WINDOW then recentMessages[k] = nil end
-	end
-	if recentMessages[sig] and (now - recentMessages[sig]) <= DEDUP_WINDOW then
-		return true
-	end
-	recentMessages[sig] = now
-	return false
+local function conectarAtualizacaoVisual(btn, attr)
+    CoreGui:GetAttributeChangedSignal(attr):Connect(function()
+        atualizarSelecaoBotao(btn, attr)
+    end)
 end
 
-local function MakeDraggable(guiObject, dragHandle)
-	dragHandle = dragHandle or guiObject
-	local dragging = false
-	local dragInput, dragStart, startPos
-	local hasMoved = false
+conectarAtualizacaoVisual(BtnAntiLag, "GlobalAntiLagActive")
+conectarAtualizacaoVisual(BtnAntiSit, "GlobalAntiSitActive")
+conectarAtualizacaoVisual(BtnClick, "GlobalClickActive")
+conectarAtualizacaoVisual(BtnAntiCol, "GlobalAntiCollisionActive")
+conectarAtualizacaoVisual(BtnFreeze, "GlobalFreezeActive")
+conectarAtualizacaoVisual(BtnNoclip, "GlobalNoclipActive")
+conectarAtualizacaoVisual(BtnShiftLock, "GlobalShiftLockActive")
+conectarAtualizacaoVisual(BtnAntiFling, "GlobalAntiFlingActive")
 
-	dragHandle.InputBegan:Connect(function(input)
-		if ChatSettings.FreezeChat then return end
-		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			dragging = true
-			hasMoved = false
-			dragStart = input.Position
-			startPos = guiObject.Position
-			input.Changed:Connect(function()
-				if input.UserInputState == Enum.UserInputState.End then
-					dragging = false
-				end
-			end)
-		end
-	end)
+-- Botão Close expandido na barra inferior + borda branca ao selecionar
+local BottomBar = create("Frame", {
+    Name = "BottomBar",
+    Size = UDim2.new(1, 0, 0, 55),
+    Position = UDim2.new(0, 0, 1, -55),
+    BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+    BorderSizePixel = 0,
+    ZIndex = 3,
+    Parent = MainFrame
+})
 
-	dragHandle.InputChanged:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-			dragInput = input
-		end
-	end)
+local BtnClose = create("TextButton", {
+    Name = "BtnClose",
+    Size = UDim2.new(1, -16, 0, 32),
+    Position = UDim2.new(0, 8, 0.5, -16),
+    BackgroundColor3 = Color3.fromRGB(38, 38, 38),
+    BorderSizePixel = 0,
+    Text = "Close",
+    TextColor3 = Color3.fromRGB(255, 255, 255),
+    Font = Enum.Font.SourceSansBold,
+    TextSize = 15,
+    ZIndex = 4,
+    AutoButtonColor = true,
+    Parent = BottomBar
+})
 
-	UserInputService.InputChanged:Connect(function(input)
-		if ChatSettings.FreezeChat then dragging = false; return end
-		if input == dragInput and dragging then
-			local delta = input.Position - dragStart
-			if delta.Magnitude > 4 then hasMoved = true end
-			guiObject.Position = UDim2.new(
-				startPos.X.Scale,
-				startPos.X.Offset + delta.X,
-				startPos.Y.Scale,
-				startPos.Y.Offset + delta.Y
-			)
-		end
-	end)
+local closeStroke = Instance.new("UIStroke")
+closeStroke.Name = "SelectionStroke"
+closeStroke.Color = Color3.fromRGB(255, 255, 255)
+closeStroke.Thickness = 1.5
+closeStroke.Transparency = 1
+closeStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+closeStroke.Parent = BtnClose
 
-	return function() return hasMoved end
-end
-
-local ToggleButton = Instance.new("TextButton")
-ToggleButton.Name = "ChatToggleButton"
-ToggleButton.Size = UDim2.new(0, 44, 0, 130)
-ToggleButton.Position = UDim2.new(0, 14, 0.5, -65)
-ToggleButton.BackgroundColor3 = COLORS.PanelBlack
-ToggleButton.BackgroundTransparency = 0.45
-ToggleButton.BorderSizePixel = 0
-ToggleButton.AutoButtonColor = false
-ToggleButton.Text = "C\nH\nA\nT"
-ToggleButton.TextColor3 = COLORS.White
-ToggleButton.TextSize = 16
-ToggleButton.Font = Enum.Font.GothamBlack
-ToggleButton.LineHeight = 1.15
-ToggleButton.Parent = ScreenGui
-
-Instance.new("UICorner", ToggleButton).CornerRadius = UDim.new(0, 8)
-MakeDraggable(ToggleButton)
-
-local MainPanel = Instance.new("Frame")
-MainPanel.Name = "ChatMainPanel"
-MainPanel.Size = UDim2.new(0, 414, 0, 283)
-MainPanel.Position = UDim2.new(0.5, -207, 0.5, -141)
-MainPanel.BackgroundColor3 = COLORS.PanelBlack
-MainPanel.BackgroundTransparency = 0.45
-MainPanel.BorderSizePixel = 0
-MainPanel.Visible = true
-MainPanel.Parent = ScreenGui
-Instance.new("UICorner", MainPanel).CornerRadius = UDim.new(0, 10)
-MakeDraggable(MainPanel)
-
-local NotificationFrame = Instance.new("Frame")
-NotificationFrame.Name = "NotificationFrame"
-NotificationFrame.Size = UDim2.new(0, 380, 0, 56)
-NotificationFrame.Position = UDim2.new(0, 14, 1, -76)
-NotificationFrame.BackgroundColor3 = Color3.fromRGB(12, 12, 12)
-NotificationFrame.BackgroundTransparency = 0.05
-NotificationFrame.BorderSizePixel = 0
-NotificationFrame.Visible = false
-NotificationFrame.ZIndex = 150
-NotificationFrame.Parent = ScreenGui
-Instance.new("UICorner", NotificationFrame).CornerRadius = UDim.new(0, 28)
-
-local NotifStroke = Instance.new("UIStroke", NotificationFrame)
-NotifStroke.Color = Color3.fromRGB(255, 255, 255)
-NotifStroke.Thickness = 1.5
-NotifStroke.Transparency = 0
-
-local NotifAvatar = Instance.new("ImageLabel")
-NotifAvatar.Name = "AvatarImage"
-NotifAvatar.Size = UDim2.new(0, 40, 0, 40)
-NotifAvatar.Position = UDim2.new(0, 10, 0.5, -20)
-NotifAvatar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-NotifAvatar.BackgroundTransparency = 1
-NotifAvatar.ZIndex = 151
-NotifAvatar.Parent = NotificationFrame
-Instance.new("UICorner", NotifAvatar).CornerRadius = UDim.new(0, 10)
-
-local NotifDivider = Instance.new("Frame")
-NotifDivider.Size = UDim2.new(0, 2, 0.7, 0)
-NotifDivider.Position = UDim2.new(0, 60, 0.15, 0)
-NotifDivider.BackgroundColor3 = Color3.fromRGB(80, 80, 80)
-NotifDivider.BorderSizePixel = 0
-NotifDivider.ZIndex = 151
-NotifDivider.Parent = NotificationFrame
-
-local NotifName = Instance.new("TextLabel")
-NotifName.Size = UDim2.new(1, -130, 0, 20)
-NotifName.Position = UDim2.new(0, 70, 0, 10)
-NotifName.BackgroundTransparency = 1
-NotifName.TextColor3 = Color3.fromRGB(255, 255, 255)
-NotifName.Font = Enum.Font.Arcade
-NotifName.TextSize = 14
-NotifName.TextXAlignment = Enum.TextXAlignment.Left
-NotifName.TextTruncate = Enum.TextTruncate.AtEnd
-NotifName.ZIndex = 151
-NotifName.Parent = NotificationFrame
-
-local NotifText = Instance.new("TextLabel")
-NotifText.Name = "NotifText"
-NotifText.Size = UDim2.new(1, -130, 0, 18)
-NotifText.Position = UDim2.new(0, 70, 0, 30)
-NotifText.BackgroundTransparency = 1
-NotifText.TextColor3 = Color3.fromRGB(180, 180, 180)
-NotifText.Font = Enum.Font.Arcade
-NotifText.TextSize = 13
-NotifText.TextXAlignment = Enum.TextXAlignment.Left
-NotifText.TextTruncate = Enum.TextTruncate.AtEnd
-NotifText.ZIndex = 151
-NotifText.Parent = NotificationFrame
-
-local NotifCloseBtn = Instance.new("TextButton")
-NotifCloseBtn.Name = "CloseBtn"
-NotifCloseBtn.Size = UDim2.new(0, 30, 0, 30)
-NotifCloseBtn.Position = UDim2.new(1, -40, 0.5, -15)
-NotifCloseBtn.BackgroundTransparency = 1
-NotifCloseBtn.Text = "×"
-NotifCloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-NotifCloseBtn.Font = Enum.Font.Arcade
-NotifCloseBtn.TextSize = 24
-NotifCloseBtn.ZIndex = 152
-NotifCloseBtn.Parent = NotificationFrame
-
-local currentNotifTask = nil
-
-local function GetThumbnail(userId)
-	if not userId or userId == 0 then return "rbxassetid://0" end
-	local ok, url = pcall(function()
-		return Players:GetUserThumbnailAsync(userId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size420x420)
-	end)
-	return ok and url or "rbxassetid://0"
-end
-
-local function HideNotification()
-	if currentNotifTask then
-		task.cancel(currentNotifTask)
-		currentNotifTask = nil
-	end
-	NotificationFrame.Visible = false
-end
-
-local function ShowNotification(senderName, message, userId)
-	if not ChatSettings.Notifications then return end
-
-	if currentNotifTask then
-		task.cancel(currentNotifTask)
-		currentNotifTask = nil
-	end
-
-	NotificationSound:Play()
-
-	NotifName.Text = CleanInvisibleChars(senderName)
-	NotifText.Text = CleanInvisibleChars(message)
-	NotifAvatar.Image = GetThumbnail(userId)
-
-	NotificationFrame.Visible = true
-	NotificationFrame.BackgroundTransparency = 0.05
-	NotifName.TextTransparency = 0
-	NotifText.TextTransparency = 0
-	NotifAvatar.ImageTransparency = 0
-
-	currentNotifTask = task.delay(2, function()
-		TweenService:Create(NotificationFrame, TweenInfo.new(0.3), {BackgroundTransparency = 1}):Play()
-		TweenService:Create(NotifName, TweenInfo.new(0.3), {TextTransparency = 1}):Play()
-		TweenService:Create(NotifText, TweenInfo.new(0.3), {TextTransparency = 1}):Play()
-		TweenService:Create(NotifAvatar, TweenInfo.new(0.3), {ImageTransparency = 1}):Play()
-		task.wait(0.3)
-		NotificationFrame.Visible = false
-		currentNotifTask = nil
-	end)
-end
-
-NotifCloseBtn.MouseButton1Click:Connect(HideNotification)
-
-local ConfigButton = Instance.new("ImageButton")
-ConfigButton.Name = "ConfigButton"
-ConfigButton.Size = UDim2.new(0, 32, 0, 32)
-ConfigButton.Position = UDim2.new(1, -40, 0, 8)
-ConfigButton.BackgroundTransparency = 1
-ConfigButton.Image = ICONS.Config
-ConfigButton.ScaleType = Enum.ScaleType.Fit
-ConfigButton.ZIndex = 15
-ConfigButton.Parent = MainPanel
-
-local MessagesArea = Instance.new("ScrollingFrame")
-MessagesArea.Name = "MessagesArea"
-MessagesArea.Size = UDim2.new(1, -24, 1, -58)
-MessagesArea.Position = UDim2.new(0, 12, 0, 6)
-MessagesArea.BackgroundTransparency = 1
-MessagesArea.BorderSizePixel = 0
-MessagesArea.ScrollBarThickness = 0
-MessagesArea.ScrollBarImageTransparency = 1
-MessagesArea.CanvasSize = UDim2.new(0, 0, 0, 0)
-MessagesArea.ClipsDescendants = true
-MessagesArea.ScrollingDirection = Enum.ScrollingDirection.Y
-MessagesArea.Parent = MainPanel
-
-local MessagesLayout = Instance.new("UIListLayout")
-MessagesLayout.SortOrder = Enum.SortOrder.LayoutOrder
-MessagesLayout.Padding = UDim.new(0, 2)
-MessagesLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
-MessagesLayout.VerticalAlignment = Enum.VerticalAlignment.Top
-MessagesLayout.Parent = MessagesArea
-
-MessagesLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-	MessagesArea.CanvasSize = UDim2.new(0, 0, 0, MessagesLayout.AbsoluteContentSize.Y)
+-- Borda branca no Close ao passar o mouse / pressionar
+BtnClose.MouseEnter:Connect(function()
+    closeStroke.Transparency = 0
+end)
+BtnClose.MouseLeave:Connect(function()
+    closeStroke.Transparency = 1
+end)
+BtnClose.MouseButton1Down:Connect(function()
+    closeStroke.Transparency = 0
+end)
+BtnClose.MouseButton1Up:Connect(function()
+    closeStroke.Transparency = 1
 end)
 
-local MessagesPadding = Instance.new("UIPadding")
-MessagesPadding.PaddingLeft = UDim.new(0, 2)
-MessagesPadding.PaddingRight = UDim.new(0, 48)
-MessagesPadding.PaddingTop = UDim.new(0, 0)
-MessagesPadding.PaddingBottom = UDim.new(0, 0)
-MessagesPadding.Parent = MessagesArea
+-- Botão externo (mantido igual)
+local iconGui = Instance.new("ScreenGui")
+iconGui.Name = "OpenToggleGui"
+iconGui.ResetOnSpawn = false
+iconGui.IgnoreGuiInset = false
+iconGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+iconGui.Parent = CoreGui
 
-local InputContainer = Instance.new("Frame")
-InputContainer.Name = "InputContainer"
-InputContainer.Size = UDim2.new(1, -24, 0, 38)
-InputContainer.Position = UDim2.new(0, 12, 1, -48)
-InputContainer.BackgroundColor3 = COLORS.BlackInput
-InputContainer.BackgroundTransparency = 0.05
-InputContainer.BorderSizePixel = 0
-InputContainer.Parent = MainPanel
-Instance.new("UICorner", InputContainer).CornerRadius = UDim.new(0, 8)
+local OpenCloseIcon = create("ImageButton", {
+    Name = "OpenToggleButton",
+    Size = UDim2.fromOffset(70, 70),
+    AnchorPoint = Vector2.new(0.5, 0.5),
+    Position = UDim2.fromOffset(135, 47),
+    BackgroundTransparency = 1,
+    BorderSizePixel = 0,
+    Image = ICON_BUTTON_ID,
+    ZIndex = 100,
+    Active = true,
+    Parent = iconGui
+})
 
-local ChatInput = Instance.new("TextBox")
-ChatInput.Name = "ChatInput"
-ChatInput.Size = UDim2.new(1, -40, 1, 0)
-ChatInput.Position = UDim2.new(0, 12, 0, 0)
-ChatInput.BackgroundTransparency = 1
-ChatInput.Text = ""
-ChatInput.PlaceholderText = "Clique aqui para digitar..."
-ChatInput.PlaceholderColor3 = COLORS.SubText
-ChatInput.TextColor3 = COLORS.White
-ChatInput.Font = Enum.Font.Arcade
-ChatInput.TextSize = 14
-ChatInput.TextXAlignment = Enum.TextXAlignment.Left
-ChatInput.RichText = false
-ChatInput.Parent = InputContainer
+habilitarArrasto(MainFrameBorder)
 
-local CancelPrivateBtn = Instance.new("ImageButton")
-CancelPrivateBtn.Name = "CancelPrivateBtn"
-CancelPrivateBtn.Size = UDim2.new(0, 20, 0, 20)
-CancelPrivateBtn.Position = UDim2.new(1, -30, 0.5, -10)
-CancelPrivateBtn.BackgroundTransparency = 1
-CancelPrivateBtn.Image = ICONS.ClosePV
-CancelPrivateBtn.ImageColor3 = COLORS.SubText
-CancelPrivateBtn.Visible = false
-CancelPrivateBtn.ZIndex = 10
-CancelPrivateBtn.Parent = InputContainer
+local draggingIcon, dragStartPos, startIconPos, lastClickTime = false, nil, nil, 0
 
-local function ShowBubble(username, message)
-	if mutedPlayers[username] then return end
-	local plr = Players:FindFirstChild(username)
-	if not plr then return end
-	local char = plr.Character
-	if not char then return end
-	local head = char:FindFirstChild("Head")
-	if not head then return end
-	pcall(function()
-		ChatService:Chat(head, CleanInvisibleChars(message), Enum.ChatColor.White)
-	end)
+OpenCloseIcon.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        draggingIcon, dragStartPos, startIconPos = true, input.Position, OpenCloseIcon.Position
+        local currentTime = tick()
+        if (currentTime - lastClickTime) < 0.35 then
+            ScreenGui:Destroy()
+            iconGui:Destroy()
+            return
+        end
+        lastClickTime = currentTime
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if draggingIcon and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStartPos
+        OpenCloseIcon.Position = UDim2.new(startIconPos.X.Scale, startIconPos.X.Offset + delta.X, startIconPos.Y.Scale, startIconPos.Y.Offset + delta.Y)
+    end
+end)
+
+OpenCloseIcon.InputEnded:Connect(function(input)
+    if (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) and draggingIcon then
+        draggingIcon = false
+        if (input.Position - dragStartPos).Magnitude < 5 then
+            MainFrameBorder.Visible = not MainFrameBorder.Visible
+            atualizarTextoShiftLock()
+        end
+    end
+end)
+
+-- Conexões dos botões
+BtnAntiLag.MouseButton1Click:Connect(function()
+    local novoEstado = not CoreGui:GetAttribute("GlobalAntiLagActive")
+    CoreGui:SetAttribute("GlobalAntiLagActive", novoEstado)
+    BtnAntiLag.Text = novoEstado and "Anti Lag (ON)" or "Anti Lag (OFF)"
+end)
+
+BtnAntiSit.MouseButton1Click:Connect(function()
+    local novoEstado = not CoreGui:GetAttribute("GlobalAntiSitActive")
+    CoreGui:SetAttribute("GlobalAntiSitActive", novoEstado)
+    BtnAntiSit.Text = novoEstado and "Anti Sit (On)" or "Anti Sit (Off)"
+end)
+
+BtnClick.MouseButton1Click:Connect(function()
+    local novoEstado = not CoreGui:GetAttribute("GlobalClickActive")
+    CoreGui:SetAttribute("GlobalClickActive", novoEstado)
+    BtnClick.Text = novoEstado and "Click 1e30 (ON)" or "Click 1e30 (OFF)"
+end)
+
+BtnAntiCol.MouseButton1Click:Connect(function()
+    local novoEstado = not CoreGui:GetAttribute("GlobalAntiCollisionActive")
+    CoreGui:SetAttribute("GlobalAntiCollisionActive", novoEstado)
+    BtnAntiCol.Text = novoEstado and "Anti Colisão (ON)" or "Anti Colisão (OFF)"
+end)
+
+BtnFreeze.MouseButton1Click:Connect(function()
+    local novoEstado = not CoreGui:GetAttribute("GlobalFreezeActive")
+    CoreGui:SetAttribute("GlobalFreezeActive", novoEstado)
+    BtnFreeze.Text = novoEstado and "Freeze (ON)" or "Freeze (OFF)"
+end)
+
+BtnNoclip.MouseButton1Click:Connect(function()
+    local novoEstado = not CoreGui:GetAttribute("GlobalNoclipActive")
+    CoreGui:SetAttribute("GlobalNoclipActive", novoEstado)
+    BtnNoclip.Text = novoEstado and "Noclip (ON)" or "Noclip (OFF)"
+end)
+
+BtnShiftLock.MouseButton1Click:Connect(function()
+    local novoEstado = not CoreGui:GetAttribute("GlobalShiftLockActive")
+    CoreGui:SetAttribute("GlobalShiftLockActive", novoEstado)
+    atualizarTextoShiftLock()
+end)
+
+BtnAntiFling.MouseButton1Click:Connect(function()
+    local novoEstado = not CoreGui:GetAttribute("GlobalAntiFlingActive")
+    CoreGui:SetAttribute("GlobalAntiFlingActive", novoEstado)
+    BtnAntiFling.Text = novoEstado and "Anti Fling (ON)" or "Anti Fling (OFF)"
+end)
+
+local function atualizarTextoShiftLock()
+    if BtnShiftLock and BtnShiftLock.Parent then
+        local ativo = CoreGui:GetAttribute("GlobalShiftLockActive")
+        BtnShiftLock.Text = ativo and "Shift Lock (ON)" or "Shift Lock (OFF)"
+    end
 end
+CoreGui:GetAttributeChangedSignal("GlobalShiftLockActive"):Connect(atualizarTextoShiftLock)
+atualizarTextoShiftLock()
 
-local function SetPrivateTarget(targetName)
-	currentPrivateTarget = targetName
-	if targetName then
-		ChatInput.PlaceholderText = "PRVT TO " .. targetName .. "..."
-		ChatInput.PlaceholderColor3 = COLORS.PrivatePink
-		CancelPrivateBtn.Visible = true
-	else
-		ChatInput.PlaceholderText = "Clique aqui para digitar..."
-		ChatInput.PlaceholderColor3 = COLORS.SubText
-		CancelPrivateBtn.Visible = false
-	end
-end
-
-CancelPrivateBtn.MouseButton1Click:Connect(function()
-	SetPrivateTarget(nil)
+BtnClose.MouseButton1Click:Connect(function()
+    MainFrameBorder.Visible = false
+    atualizarTextoShiftLock()
 end)
 
-local function AppendMessage(senderName, displayName, text, isMe, isPrivate)
-	if mutedPlayers[senderName] and not isMe then return end
+--------------------------------------------------
+-- [SPWN] ADAPTADOR PERSISTENTE
+--------------------------------------------------
+task.spawn(function()
+    local scriptId = "HumanoidStatusScript"
+    local scriptConfig = {
+        Name = "Humanoid Status Panel",
+        Category = "Humanoid Status Panel",
+        GuiObject = ScreenGui,
+        OnDestroy = function()
+            CoreGui:SetAttribute("GlobalAntiSitActive", false)
+            CoreGui:SetAttribute("GlobalClickActive", false)
+            CoreGui:SetAttribute("GlobalAntiLagActive", false)
+            CoreGui:SetAttribute("GlobalAntiCollisionActive", false)
+            CoreGui:SetAttribute("GlobalFreezeActive", false)
+            CoreGui:SetAttribute("GlobalNoclipActive", false)
+            CoreGui:SetAttribute("GlobalAntiFlingActive", false)
+            if iconGui then
+                pcall(function() iconGui:Destroy() end)
+                iconGui = nil
+            end
+        end
+    }
 
-	local finalText = NormalizeStandaloneSeconds(text)
+    _G.ScriptManagerQueue = _G.ScriptManagerQueue or {}
+    _G.RegisteredScriptDatabase = _G.RegisteredScriptDatabase or {}
 
-	local MsgLabel = Instance.new("TextLabel")
-	MsgLabel.Size = UDim2.new(1, 0, 0, 0)
-	MsgLabel.AutomaticSize = Enum.AutomaticSize.Y
-	MsgLabel.BackgroundTransparency = 1
-	MsgLabel.BorderSizePixel = 0
-	MsgLabel.RichText = true
-	MsgLabel.Font = Enum.Font.SourceSansBold
-	MsgLabel.TextSize = 16
-	MsgLabel.TextWrapped = true
-	MsgLabel.TextXAlignment = Enum.TextXAlignment.Left
-	MsgLabel.TextYAlignment = Enum.TextYAlignment.Top
-	MsgLabel.TextTransparency = 0
-	MsgLabel.TextStrokeTransparency = 1
-	MsgLabel.Parent = MessagesArea
+    local persistedVis = ScreenGui:GetAttribute("SPWN_ManagedVisibility")
 
-	MsgLabel:GetPropertyChangedSignal("TextTransparency"):Connect(function()
-		if MsgLabel.TextTransparency > 0 then
-			MsgLabel.TextTransparency = 0
-		end
-	end)
+    _G.RegisteredScriptDatabase[scriptId] = {
+        Name = scriptConfig.Name,
+        Category = scriptConfig.Category,
+        GuiObject = scriptConfig.GuiObject,
+        IsVisible = (persistedVis == nil) and true or persistedVis,
+        OnDestroy = scriptConfig.OnDestroy
+    }
 
-	task.spawn(function()
-		for i = 1, 5 do
-			task.wait(0.1)
-			if MsgLabel and MsgLabel.Parent then
-				MsgLabel.TextTransparency = 0
-			end
-		end
-	end)
+    local exists = false
+    for _, item in ipairs(_G.ScriptManagerQueue) do
+        if item.id == scriptId then
+            exists = true
+            item.config = scriptConfig
+            break
+        end
+    end
+    if not exists then
+        table.insert(_G.ScriptManagerQueue, {id = scriptId, config = scriptConfig})
+    end
 
-	local safeName = EscapeRichText(CleanInvisibleChars(displayName or senderName))
-	local safeMsg = EscapeRichText(finalText)
-
-	local nameColor = isMe and "rgb(80,220,120)" or "rgb(50,160,255)"
-	local prefix = ""
-
-	if isPrivate then
-		if isMe then
-			prefix = string.format("<font color='rgb(255,100,200)'>[TO: %s]</font> ", safeName)
-		else
-			prefix = "<font color='rgb(255,100,200)'>[PV]</font> "
-		end
-	end
-
-	MsgLabel.Text = string.format(
-		"%s<font color='%s'>[%s]:</font> <font color='rgb(255,255,255)'>%s</font>",
-		prefix, nameColor, safeName, safeMsg
-	)
-
-	local ClickDetector = Instance.new("TextButton")
-	ClickDetector.Size = UDim2.new(1, 0, 1, 0)
-	ClickDetector.BackgroundTransparency = 1
-	ClickDetector.Text = ""
-	ClickDetector.ZIndex = 5
-	ClickDetector.Parent = MsgLabel
-
-	ClickDetector.MouseButton1Click:Connect(function()
-		if isMe and not isPrivate then return end
-		if ChatSettings.CopyText then
-			if setclipboard then setclipboard(finalText)
-			elseif toclipboard then toclipboard(finalText) end
-			MsgLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
-			task.delay(0.2, function()
-				if MsgLabel and MsgLabel.Parent then
-					MsgLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
-				end
-			end)
-		else
-			if not isMe then
-				SetPrivateTarget(senderName)
-			end
-		end
-	end)
-
-	if not messagesByUser[senderName] then messagesByUser[senderName] = {} end
-	table.insert(messagesByUser[senderName], MsgLabel)
-
-	task.defer(function()
-		if MessagesArea and MessagesArea.Parent then
-			MessagesArea.CanvasPosition = Vector2.new(0, MessagesArea.AbsoluteCanvasSize.Y)
-		end
-	end)
-end
-
-local socket
-local running = true
-
-local function ConnectWS()
-	if not running then return end
-	local ok, res = pcall(function() return WebSocket.connect(WS_URL) end)
-
-	if ok and res then
-		socket = res
-		print("[PrivateChat] Conectado ao PieHost.")
-
-		socket.OnMessage:Connect(function(raw)
-			if not running then return end
-			local ok2, data = pcall(function() return HttpService:JSONDecode(raw) end)
-			if not (ok2 and data and data.message) then return end
-			if data.serverId ~= CURRENT_SERVER_ID then return end
-
-			local cleanUsername = CleanInvisibleChars(data.username)
-			local cleanMessage = NormalizeStandaloneSeconds(data.message)
-			local cleanNickname = data.nickname and CleanInvisibleChars(data.nickname) or cleanUsername
-
-			local isMe = (cleanUsername == LocalPlayer.Name)
-			local isTargetingMe = (data.target == LocalPlayer.Name)
-			local isPrivate = (data.target ~= nil and data.target ~= "")
-
-			if isPrivate and not isTargetingMe and not isMe then return end
-			if not isMe and IsDuplicate(cleanUsername, cleanMessage) then return end
-			if mutedPlayers[cleanUsername] and not isMe then return end
-
-			if not isMe then
-				AppendMessage(cleanUsername, cleanNickname, cleanMessage, false, isPrivate)
-				ShowBubble(cleanUsername, cleanMessage)
-
-				if not MainPanel.Visible and ChatSettings.Notifications then
-					local plr = Players:FindFirstChild(cleanUsername)
-					local uid = plr and plr.UserId or 0
-					if uid == 0 then
-						pcall(function() uid = Players:GetUserIdFromNameAsync(cleanUsername) end)
-					end
-					ShowNotification(cleanNickname, cleanMessage, uid)
-				end
-			end
-		end)
-
-		socket.OnClose:Connect(function()
-			if running then
-				warn("[PrivateChat] Desconectado. Reconectando...")
-				task.wait(5); ConnectWS()
-			end
-		end)
-	else
-		warn("[PrivateChat] Falha. Tentando novamente...")
-		task.wait(5); ConnectWS()
-	end
-end
-
-local function SendMessage()
-	if socket and string.match(ChatInput.Text, "%S") then
-		if string.lower(ChatInput.Text) == "/clear" then
-			for _, child in ipairs(MessagesArea:GetChildren()) do
-				if child:IsA("TextLabel") then
-					child:Destroy()
-				end
-			end
-			ChatInput.Text = ""
-			return
-		end
-
-		local messageToSend = NormalizeStandaloneSeconds(ChatInput.Text)
-
-		local payload = {
-			username = LocalPlayer.Name,
-			nickname = LocalPlayer.DisplayName,
-			message = messageToSend,
-			serverId = CURRENT_SERVER_ID,
-			target = currentPrivateTarget
-		}
-
-		local success, err = pcall(function()
-			socket:Send(HttpService:JSONEncode(payload))
-		end)
-
-		if not success then
-			warn("Falha no envio. Tentando reconectar... Erro:", err)
-			ConnectWS()
-		end
-
-		AppendMessage(LocalPlayer.Name, LocalPlayer.DisplayName, messageToSend, true, currentPrivateTarget ~= nil)
-		ShowBubble(LocalPlayer.Name, messageToSend)
-
-		ChatInput.Text = ""
-	end
-end
-
-ChatInput.FocusLost:Connect(function(enter)
-	if enter then
-		SendMessage()
-	end
+    if _G.ScriptManager and type(_G.ScriptManager.RegisterScript) == "function" then
+        _G.ScriptManager.RegisterScript(scriptId, scriptConfig)
+    end
 end)
-
-local ConfigPanel = Instance.new("Frame")
-ConfigPanel.Name = "ConfigPanel"
-ConfigPanel.Size = UDim2.new(1, -36, 1, -110)
-ConfigPanel.Position = UDim2.new(0, 18, 0, 46)
-ConfigPanel.BackgroundColor3 = COLORS.CardDark
-ConfigPanel.BackgroundTransparency = 0.12
-ConfigPanel.Visible = false
-ConfigPanel.ZIndex = 10
-ConfigPanel.Parent = MainPanel
-Instance.new("UICorner", ConfigPanel).CornerRadius = UDim.new(0, 10)
-
-local ConfigStroke = Instance.new("UIStroke", ConfigPanel)
-ConfigStroke.Color = COLORS.White
-ConfigStroke.Thickness = 1.2
-ConfigStroke.Transparency = 0.25
-ConfigStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-
-local HeaderFrame = Instance.new("Frame")
-HeaderFrame.Size = UDim2.new(1, 0, 0, 44)
-HeaderFrame.BackgroundTransparency = 1
-HeaderFrame.ZIndex = 11
-HeaderFrame.Parent = ConfigPanel
-
-local SunIcon = Instance.new("ImageLabel")
-SunIcon.Size = UDim2.new(0, 28, 0, 28)
-SunIcon.Position = UDim2.new(0, 16, 0.5, -14)
-SunIcon.BackgroundTransparency = 1
-SunIcon.Image = ICONS.SunHeader
-SunIcon.ScaleType = Enum.ScaleType.Fit
-SunIcon.ZIndex = 12
-SunIcon.Parent = HeaderFrame
-
-local HeaderTitle = Instance.new("TextLabel")
-HeaderTitle.Size = UDim2.new(1, -60, 1, 0)
-HeaderTitle.Position = UDim2.new(0, 56, 0, 0)
-HeaderTitle.BackgroundTransparency = 1
-HeaderTitle.Text = "PAINEL DO SCRIPT"
-HeaderTitle.TextColor3 = COLORS.White
-HeaderTitle.Font = Enum.Font.Arcade
-HeaderTitle.TextSize = 16
-HeaderTitle.TextXAlignment = Enum.TextXAlignment.Left
-HeaderTitle.ZIndex = 12
-HeaderTitle.Parent = HeaderFrame
-
-local HeaderDivider = Instance.new("Frame")
-HeaderDivider.Size = UDim2.new(1, -24, 0, 1)
-HeaderDivider.Position = UDim2.new(0, 12, 1, -1)
-HeaderDivider.BackgroundColor3 = COLORS.BorderDim
-HeaderDivider.BackgroundTransparency = 0.45
-HeaderDivider.BorderSizePixel = 0
-HeaderDivider.ZIndex = 12
-HeaderDivider.Parent = HeaderFrame
-
-local OptionsList = Instance.new("ScrollingFrame")
-OptionsList.Size = UDim2.new(1, -8, 1, -48)
-OptionsList.Position = UDim2.new(0, 4, 0, 46)
-OptionsList.BackgroundTransparency = 1
-OptionsList.BorderSizePixel = 0
-OptionsList.ScrollBarThickness = 3
-OptionsList.ScrollBarImageColor3 = COLORS.White
-OptionsList.ScrollBarImageTransparency = 0.4
-OptionsList.CanvasSize = UDim2.new(0, 0, 0, 0)
-OptionsList.AutomaticCanvasSize = Enum.AutomaticSize.Y
-OptionsList.ZIndex = 11
-OptionsList.Parent = ConfigPanel
-
-local OptionsLayout = Instance.new("UIListLayout")
-OptionsLayout.SortOrder = Enum.SortOrder.LayoutOrder
-OptionsLayout.Parent = OptionsList
-
-local function CreateOptionRow(order, iconId, titleText, descText, hasDivider)
-	local Row = Instance.new("Frame")
-	Row.LayoutOrder = order
-	Row.Size = UDim2.new(1, 0, 0, 54)
-	Row.BackgroundTransparency = 1
-	Row.ZIndex = 12
-	Row.Parent = OptionsList
-
-	local IconImg = Instance.new("ImageLabel")
-	IconImg.Size = UDim2.new(0, 26, 0, 26)
-	IconImg.Position = UDim2.new(0, 14, 0.5, -13)
-	IconImg.BackgroundTransparency = 1
-	IconImg.Image = iconId
-	IconImg.ScaleType = Enum.ScaleType.Fit
-	IconImg.ZIndex = 14
-	IconImg.Parent = Row
-
-	local TitleLabel = Instance.new("TextLabel")
-	TitleLabel.Size = UDim2.new(1, -185, 0, 18)
-	TitleLabel.Position = UDim2.new(0, 50, 0, 10)
-	TitleLabel.BackgroundTransparency = 1
-	TitleLabel.Text = titleText
-	TitleLabel.TextColor3 = COLORS.White
-	TitleLabel.Font = Enum.Font.GothamBold
-	TitleLabel.TextSize = 13
-	TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
-	TitleLabel.ZIndex = 13
-	TitleLabel.Parent = Row
-
-	local DescLabel = Instance.new("TextLabel")
-	DescLabel.Size = UDim2.new(1, -185, 0, 16)
-	DescLabel.Position = UDim2.new(0, 50, 0, 28)
-	DescLabel.BackgroundTransparency = 1
-	DescLabel.Text = descText
-	DescLabel.TextColor3 = COLORS.SubText
-	DescLabel.Font = Enum.Font.Gotham
-	DescLabel.TextSize = 10
-	DescLabel.TextXAlignment = Enum.TextXAlignment.Left
-	DescLabel.TextTruncate = Enum.TextTruncate.AtEnd
-	DescLabel.ZIndex = 13
-	DescLabel.Parent = Row
-
-	if hasDivider then
-		local Line = Instance.new("Frame")
-		Line.Size = UDim2.new(1, -24, 0, 1)
-		Line.Position = UDim2.new(0, 12, 1, -1)
-		Line.BackgroundColor3 = COLORS.BorderDim
-		Line.BackgroundTransparency = 0.55
-		Line.BorderSizePixel = 0
-		Line.ZIndex = 13
-		Line.Parent = Row
-	end
-	return Row
-end
-
-local function AddToggleControl(row, defaultState, callback)
-	local state = defaultState or false
-	local StatusLabel = Instance.new("TextLabel")
-	StatusLabel.Size = UDim2.new(0, 62, 0, 22)
-	StatusLabel.Position = UDim2.new(1, -72, 0.5, -11)
-	StatusLabel.BackgroundTransparency = 1
-	StatusLabel.Text = state and "Ativado" or "Desativado"
-	StatusLabel.TextColor3 = state and COLORS.White or COLORS.SubText
-	StatusLabel.Font = Enum.Font.Gotham
-	StatusLabel.TextSize = 10
-	StatusLabel.TextXAlignment = Enum.TextXAlignment.Left
-	StatusLabel.ZIndex = 13
-	StatusLabel.Parent = row
-
-	local SwitchBg = Instance.new("TextButton")
-	SwitchBg.Size = UDim2.new(0, 44, 0, 22)
-	SwitchBg.Position = UDim2.new(1, -122, 0.5, -11)
-	SwitchBg.BackgroundColor3 = state and COLORS.ToggleOnBg or COLORS.ToggleOffBg
-	SwitchBg.BorderSizePixel = 0
-	SwitchBg.AutoButtonColor = false
-	SwitchBg.Text = ""
-	SwitchBg.ZIndex = 13
-	SwitchBg.Parent = row
-	Instance.new("UICorner", SwitchBg).CornerRadius = UDim.new(1, 0)
-
-	local Knob = Instance.new("Frame")
-	Knob.Size = UDim2.new(0, 16, 0, 16)
-	Knob.Position = state and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8)
-	Knob.BackgroundColor3 = state and COLORS.ToggleKnobOn or COLORS.ToggleKnobOff
-	Knob.BorderSizePixel = 0
-	Knob.ZIndex = 14
-	Knob.Parent = SwitchBg
-	Instance.new("UICorner", Knob).CornerRadius = UDim.new(1, 0)
-
-	SwitchBg.MouseButton1Click:Connect(function()
-		state = not state
-		StatusLabel.Text = state and "Ativado" or "Desativado"
-		StatusLabel.TextColor3 = state and COLORS.White or COLORS.SubText
-		local tweenInfo = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-		TweenService:Create(SwitchBg, tweenInfo, {
-			BackgroundColor3 = state and COLORS.ToggleOnBg or COLORS.ToggleOffBg
-		}):Play()
-		TweenService:Create(Knob, tweenInfo, {
-			Position = state and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8),
-			BackgroundColor3 = state and COLORS.ToggleKnobOn or COLORS.ToggleKnobOff
-		}):Play()
-		if callback then callback(state) end
-	end)
-end
-
-local DiscordRow = CreateOptionRow(0, ICONS.Discord, "Discord", "Receba o link do nosso servidor do Discord.", true)
-local DiscordActionBtn = Instance.new("TextButton")
-DiscordActionBtn.Size = UDim2.new(0, 96, 0, 28)
-DiscordActionBtn.Position = UDim2.new(1, -110, 0.5, -14)
-DiscordActionBtn.BackgroundColor3 = COLORS.PanelBlack
-DiscordActionBtn.BackgroundTransparency = 0.35
-DiscordActionBtn.Text = "RECEBER LINK"
-DiscordActionBtn.TextColor3 = COLORS.White
-DiscordActionBtn.Font = Enum.Font.GothamBold
-DiscordActionBtn.TextSize = 10
-DiscordActionBtn.ZIndex = 13
-DiscordActionBtn.Parent = DiscordRow
-Instance.new("UICorner", DiscordActionBtn).CornerRadius = UDim.new(0, 6)
-local DiscordStroke = Instance.new("UIStroke", DiscordActionBtn)
-DiscordStroke.Color = COLORS.White
-DiscordStroke.Thickness = 1.2
-DiscordStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-
-DiscordActionBtn.MouseButton1Click:Connect(function()
-	if setclipboard then
-		pcall(function() setclipboard(DISCORD_LINK) end)
-	elseif toclipboard then
-		pcall(function() toclipboard(DISCORD_LINK) end)
-	end
-	if ClipboardSet then
-		pcall(function() ClipboardSet(DISCORD_LINK) end)
-	end
-	pcall(function()
-		if setclipboard then setclipboard(DISCORD_LINK) end
-	end)
-end)
-
-local CloseRow = CreateOptionRow(1, ICONS.PowerOff, "Fechar Completamente", "Encerra o script e remove a interface.", true)
-local CloseActionBtn = Instance.new("TextButton")
-CloseActionBtn.Size = UDim2.new(0, 96, 0, 28)
-CloseActionBtn.Position = UDim2.new(1, -110, 0.5, -14)
-CloseActionBtn.BackgroundColor3 = COLORS.PanelBlack
-CloseActionBtn.BackgroundTransparency = 0.35
-CloseActionBtn.Text = "FECHAR"
-CloseActionBtn.TextColor3 = COLORS.White
-CloseActionBtn.Font = Enum.Font.GothamBold
-CloseActionBtn.TextSize = 11
-CloseActionBtn.ZIndex = 13
-CloseActionBtn.Parent = CloseRow
-Instance.new("UICorner", CloseActionBtn).CornerRadius = UDim.new(0, 6)
-local CloseStroke = Instance.new("UIStroke", CloseActionBtn)
-CloseStroke.Color = COLORS.White
-CloseStroke.Thickness = 1.2
-CloseStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-
-CloseActionBtn.MouseButton1Click:Connect(function()
-	running = false
-	if socket then pcall(function() socket:Close() end) end
-	ScreenGui:Destroy()
-end)
-
-local NotifRow = CreateOptionRow(2, ICONS.Bell, "NOTIFICATION", "Ative ou desative as notificações.", true)
-AddToggleControl(NotifRow, ChatSettings.Notifications, function(isEnabled)
-	ChatSettings.Notifications = isEnabled
-end)
-
-local CopyRow = CreateOptionRow(3, ICONS.CopyText, "COPY TEXT", "Permite copiar textos e mensagens.", true)
-AddToggleControl(CopyRow, ChatSettings.CopyText, function(isEnabled)
-	ChatSettings.CopyText = isEnabled
-end)
-
-local FreezeRow = CreateOptionRow(4, ICONS.Freeze, "FREEZE", "Trava o arraste da interface e do botão externo.", false)
-AddToggleControl(FreezeRow, ChatSettings.FreezeChat, function(isEnabled)
-	ChatSettings.FreezeChat = isEnabled
-end)
-
-local toggleBtnPressed = false
-
-ToggleButton.InputBegan:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-		toggleBtnPressed = true
-	end
-end)
-
-UserInputService.InputEnded:Connect(function(input)
-	if (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
-		if toggleBtnPressed then
-			toggleBtnPressed = false
-			local mousePos = input.Position
-			local btnPos = ToggleButton.AbsolutePosition
-			local btnSize = ToggleButton.AbsoluteSize
-			if mousePos.X >= btnPos.X and mousePos.X <= btnPos.X + btnSize.X and
-			   mousePos.Y >= btnPos.Y and mousePos.Y <= btnPos.Y + btnSize.Y then
-				MainPanel.Visible = not MainPanel.Visible
-				if MainPanel.Visible then
-					HideNotification()
-				end
-			end
-		end
-	end
-end)
-
-ConfigButton.MouseButton1Click:Connect(function()
-	ConfigPanel.Visible = not ConfigPanel.Visible
-end)
-
-task.spawn(ConnectWS)
