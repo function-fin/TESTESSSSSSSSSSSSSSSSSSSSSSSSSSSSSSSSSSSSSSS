@@ -2,7 +2,6 @@ local UserInputService = game:GetService("UserInputService")
 local CoreGui = game:GetService("CoreGui")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local Workspace = game:GetService("Workspace")
 local LocalPlayer = Players.LocalPlayer
 
 local TEXTURE_AVATAR_ID = "rbxassetid://95756254163657"
@@ -17,6 +16,10 @@ if not CoreGui:GetAttribute("AntiSitInitialized") then
     CoreGui:SetAttribute("GlobalFreezeActive", false)
     CoreGui:SetAttribute("GlobalNoclipActive", false)
     CoreGui:SetAttribute("GlobalShiftLockActive", false)
+end
+
+-- [ANTI-FLING] Inicializa atributo global (fora do bloco acima para garantir existência)
+if CoreGui:GetAttribute("GlobalAntiFlingActive") == nil then
     CoreGui:SetAttribute("GlobalAntiFlingActive", false)
 end
 
@@ -43,323 +46,6 @@ local function habilitarArrasto(frame)
     end)
 end
 
--- ============================================================
--- LOCALSCRIPT UNIFICADO (Veículos + No-Collision + Anti-Fling)
--- ============================================================
-local CONFIG = {
-    Ativo = true,
-    IgnoreOwnVehicle = true,
-    ScanInterval = 0.25,
-    AntiFling = true,
-    VelocidadeMaximaLinear = 120,
-    VelocidadeMaximaAngular = 25,
-}
-
-local removedModels = {}
-local pendingQueue = {}
-local watchedContainers = {}
-local fallbackParts = {}
-local linkedVehicleChar = {}
-local Conexoes = {}
-local PlayerConstraints = {}
-
-local function matchesPlayerIdentifier(text)
-    local lower = string.lower(text)
-    local userLower = string.lower(LocalPlayer.Name)
-    local dispLower = string.lower(LocalPlayer.DisplayName)
-    if userLower ~= "" and string.find(lower, userLower, 1, true) then return true end
-    if dispLower ~= "" and string.find(lower, dispLower, 1, true) then return true end
-    return false
-end
-
-local function isOwnVehicle(model)
-    if not CONFIG.IgnoreOwnVehicle then return false end
-    if matchesPlayerIdentifier(model.Name) then return true end
-    local owner = model:FindFirstChild("Owner")
-    if owner then
-        if owner:IsA("ObjectValue") and owner.Value == LocalPlayer then return true end
-        if owner:IsA("StringValue") and matchesPlayerIdentifier(owner.Value) then return true end
-        if (owner:IsA("IntValue") or owner:IsA("NumberValue")) and owner.Value == LocalPlayer.UserId then return true end
-    end
-    local attrOwner = model:GetAttribute("Owner") or model:GetAttribute("Player")
-    if typeof(attrOwner) == "string" and matchesPlayerIdentifier(attrOwner) then
-        return true
-    elseif typeof(attrOwner) == "number" and attrOwner == LocalPlayer.UserId then
-        return true
-    end
-    local char = LocalPlayer.Character
-    local hum = char and char:FindFirstChildOfClass("Humanoid")
-    if hum and hum.SeatPart and hum.SeatPart:IsDescendantOf(model) then return true end
-    return false
-end
-
-local function isVehicleModel(inst)
-    if not inst or not inst:IsA("Model") then return false end
-    local nameLower = string.lower(inst.Name)
-    local endsWithCar = string.sub(nameLower, -3) == "car"
-    local inVehiclesFolder = inst.Parent ~= nil and string.lower(inst.Parent.Name) == "vehicles"
-    local hasVehicleMarkers = inst:FindFirstChild("Config") ~= nil
-        or inst:FindFirstChild("Owner") ~= nil
-        or (inst.PrimaryPart ~= nil and string.lower(inst.PrimaryPart.Name) == "platform")
-    return endsWithCar or (inVehiclesFolder and (endsWithCar or hasVehicleMarkers))
-end
-
-local function getVehicleAncestor(inst)
-    local curr = inst
-    for _ = 1, 8 do
-        if not curr or curr == Workspace or curr == game then break end
-        if isVehicleModel(curr) then return curr end
-        curr = curr.Parent
-    end
-    return nil
-end
-
-local function linkVehicleBodyNoCollision(part, char)
-    if not char or linkedVehicleChar[part] == char then return end
-    linkedVehicleChar[part] = char
-    for _, bp in ipairs(char:GetChildren()) do
-        if bp:IsA("BasePart") then
-            pcall(function()
-                local ncc = Instance.new("NoCollisionConstraint")
-                ncc.Name = "NoVehicleCollision"
-                ncc.Part0 = part
-                ncc.Part1 = bp
-                ncc.Parent = part
-            end)
-        end
-    end
-end
-
-local function disarmAndDestroyVehicle(model)
-    if not CONFIG.Ativo or removedModels[model] then return end
-    if isOwnVehicle(model) then return end
-    removedModels[model] = true
-    for _, desc in ipairs(model:GetDescendants()) do
-        if desc:IsA("BasePart") then
-            pcall(function()
-                desc.CanCollide = false
-                desc.CanTouch = false
-                desc.AssemblyLinearVelocity = Vector3.zero
-                desc.AssemblyAngularVelocity = Vector3.zero
-                if desc:IsA("Seat") or desc:IsA("VehicleSeat") then desc.Disabled = true end
-            end)
-        elseif desc:IsA("TouchTransmitter") or desc:IsA("Weld") or desc:IsA("ManualWeld") then
-            pcall(function() desc:Destroy() end)
-        end
-    end
-    pcall(function() model:Destroy() end)
-end
-
-local function processCandidate(inst)
-    if not CONFIG.Ativo or not inst or not inst.Parent then return end
-    if isVehicleModel(inst) then
-        disarmAndDestroyVehicle(inst)
-        return
-    end
-    local veh = getVehicleAncestor(inst)
-    if veh then
-        disarmAndDestroyVehicle(veh)
-        return
-    end
-    if inst:IsA("BasePart") and (inst:IsA("VehicleSeat") or string.lower(inst.Name) == "platform") then
-        local parentVeh = getVehicleAncestor(inst)
-        if parentVeh and isOwnVehicle(parentVeh) then return end
-        fallbackParts[inst] = true
-        pcall(function()
-            inst.CanCollide = false
-            inst.CanTouch = false
-            if inst:IsA("VehicleSeat") then inst.Disabled = true end
-        end)
-        linkVehicleBodyNoCollision(inst, LocalPlayer.Character)
-    end
-end
-
-local function enqueue(inst)
-    if not inst or pendingQueue[inst] then return end
-    pendingQueue[inst] = true
-    task.defer(function()
-        pendingQueue[inst] = nil
-        processCandidate(inst)
-    end)
-end
-
-local function hookContainer(container)
-    if watchedContainers[container] then return end
-    watchedContainers[container] = true
-    for _, child in ipairs(container:GetChildren()) do enqueue(child) end
-    table.insert(Conexoes, container.ChildAdded:Connect(function(child)
-        enqueue(child)
-        if string.lower(child.Name) == "vehicles" then hookContainer(child) end
-    end))
-    table.insert(Conexoes, container.DescendantAdded:Connect(function(desc) enqueue(desc) end))
-end
-
-local function limparPlayerConstraints()
-    for _, constraint in ipairs(PlayerConstraints) do
-        if constraint and constraint.Parent then constraint:Destroy() end
-    end
-    table.clear(PlayerConstraints)
-end
-
-local function obterPartesBase(character)
-    local partes = {}
-    if not character then return partes end
-    for _, obj in ipairs(character:GetDescendants()) do
-        if obj:IsA("BasePart") then table.insert(partes, obj) end
-    end
-    return partes
-end
-
-local function aplicarSemColisaoEntrePersonagens(meuChar, outroChar)
-    if not meuChar or not outroChar or meuChar == outroChar then return end
-    local minhasPartes = obterPartesBase(meuChar)
-    local outrasPartes = obterPartesBase(outroChar)
-    for _, minhaParte in ipairs(minhasPartes) do
-        for _, outraParte in ipairs(outrasPartes) do
-            local jaExiste = false
-            for _, child in ipairs(minhaParte:GetChildren()) do
-                if child:IsA("NoCollisionConstraint") and child.Part1 == outraParte then
-                    jaExiste = true
-                    break
-                end
-            end
-            if not jaExiste then
-                local ncc = Instance.new("NoCollisionConstraint")
-                ncc.Name = "NoPlayerCollision"
-                ncc.Part0 = minhaParte
-                ncc.Part1 = outraParte
-                ncc.Parent = minhaParte
-                table.insert(PlayerConstraints, ncc)
-            end
-        end
-    end
-end
-
-local function sincronizarTodosJogadores()
-    local meuChar = LocalPlayer.Character
-    if not meuChar then return end
-    for _, player in ipairs(Players:GetPlayers()) do
-        if player ~= LocalPlayer and player.Character then
-            aplicarSemColisaoEntrePersonagens(meuChar, player.Character)
-        end
-    end
-end
-
-local function registrarJogador(player)
-    if player == LocalPlayer then return end
-    local conn = player.CharacterAdded:Connect(function(char)
-        task.wait(0.2)
-        if CONFIG.Ativo and LocalPlayer.Character then
-            aplicarSemColisaoEntrePersonagens(LocalPlayer.Character, char)
-        end
-    end)
-    table.insert(Conexoes, conn)
-end
-
-for _, player in ipairs(Players:GetPlayers()) do registrarJogador(player) end
-table.insert(Conexoes, Players.PlayerAdded:Connect(registrarJogador))
-table.insert(Conexoes, LocalPlayer.CharacterAdded:Connect(function()
-    task.wait(0.2)
-    limparPlayerConstraints()
-    table.clear(linkedVehicleChar)
-    if CONFIG.Ativo then sincronizarTodosJogadores() end
-end))
-
-hookContainer(Workspace)
-local existingVehicles = Workspace:FindFirstChild("Vehicles")
-if existingVehicles then hookContainer(existingVehicles) end
-
-for _, desc in ipairs(Workspace:GetDescendants()) do
-    if string.lower(desc.Name) == "vehicles" then
-        hookContainer(desc)
-    elseif isVehicleModel(desc) then
-        disarmAndDestroyVehicle(desc)
-    end
-end
-
-sincronizarTodosJogadores()
-
--- Loop de física unificado (No-Collision, Anti-Fling e fallback)
-table.insert(Conexoes, RunService.Stepped:Connect(function()
-    if not CONFIG.Ativo then return end
-    local meuChar = LocalPlayer.Character
-    local root = meuChar and meuChar:FindFirstChild("HumanoidRootPart")
-
-    for _, player in ipairs(Players:GetPlayers()) do
-        if player ~= LocalPlayer and player.Character then
-            for _, part in ipairs(player.Character:GetDescendants()) do
-                if part:IsA("BasePart") and part.CanCollide then part.CanCollide = false end
-            end
-        end
-    end
-
-    if CONFIG.AntiFling and root and root:IsA("BasePart") then
-        local angVel = root.AssemblyAngularVelocity
-        if angVel.Magnitude > CONFIG.VelocidadeMaximaAngular then
-            root.AssemblyAngularVelocity = Vector3.zero
-        end
-        local linVel = root.AssemblyLinearVelocity
-        local velHorizontal = Vector3.new(linVel.X, 0, linVel.Z)
-        if velHorizontal.Magnitude > CONFIG.VelocidadeMaximaLinear then
-            root.AssemblyLinearVelocity = Vector3.new(0, math.clamp(linVel.Y, -100, 60), 0)
-        end
-        -- Neutraliza fling nas demais partes do personagem
-        for _, part in ipairs(meuChar:GetDescendants()) do
-            if part:IsA("BasePart") and part ~= root then
-                if part.AssemblyLinearVelocity.Magnitude > CONFIG.VelocidadeMaximaLinear then
-                    part.AssemblyLinearVelocity = Vector3.zero
-                end
-                if part.AssemblyAngularVelocity.Magnitude > CONFIG.VelocidadeMaximaAngular then
-                    part.AssemblyAngularVelocity = Vector3.zero
-                end
-            end
-        end
-    end
-
-    for part in pairs(fallbackParts) do
-        if part and part.Parent then
-            pcall(function()
-                part.CanCollide = false
-                part.CanTouch = false
-                if part:IsA("VehicleSeat") then part.Disabled = true end
-            end)
-            linkVehicleBodyNoCollision(part, meuChar)
-        else
-            fallbackParts[part] = nil
-            linkedVehicleChar[part] = nil
-        end
-    end
-end))
-
-local accum = 0
-table.insert(Conexoes, RunService.Heartbeat:Connect(function(dt)
-    if not CONFIG.Ativo then return end
-    accum += dt
-    if accum >= CONFIG.ScanInterval then
-        accum = 0
-        local vehFolder = Workspace:FindFirstChild("Vehicles")
-        if vehFolder then
-            if not watchedContainers[vehFolder] then hookContainer(vehFolder) end
-            for _, child in ipairs(vehFolder:GetChildren()) do
-                if isVehicleModel(child) and not removedModels[child] then
-                    disarmAndDestroyVehicle(child)
-                end
-            end
-        end
-    end
-end))
-
--- ============================================================
--- SISTEMA DE ATRIBUTOS -> CONFIG
--- ============================================================
-CoreGui:GetAttributeChangedSignal("GlobalAntiFlingActive"):Connect(function()
-    CONFIG.AntiFling = CoreGui:GetAttribute("GlobalAntiFlingActive")
-end)
-CONFIG.AntiFling = CoreGui:GetAttribute("GlobalAntiFlingActive")
-
--- ============================================================
--- FUNÇÕES ORIGINAIS (Anti-Sit, ShiftLock, Freeze, AntiCol, etc.)
--- ============================================================
 local antiSitConnections = {}
 
 local function resetSitting()
@@ -388,9 +74,9 @@ end
 RunService.Heartbeat:Connect(function()
     if CoreGui:GetAttribute("GlobalAntiSitActive") then
         local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
-        if hum then
-            hum:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
-            if hum.Sit then hum.Sit = false end
+        if hum then 
+            hum:SetStateEnabled(Enum.HumanoidStateType.Seated, false) 
+            if hum.Sit then hum.Sit = false end 
         end
     end
 end)
@@ -398,6 +84,7 @@ end)
 CoreGui:GetAttributeChangedSignal("GlobalAntiSitActive"):Connect(function()
     if CoreGui:GetAttribute("GlobalAntiSitActive") then activateAntiSit() else resetSitting() end
 end)
+
 if CoreGui:GetAttribute("GlobalAntiSitActive") then activateAntiSit() end
 
 RunService.Stepped:Connect(function()
@@ -405,13 +92,19 @@ RunService.Stepped:Connect(function()
         local char = LocalPlayer.Character
         if char then
             for _, part in ipairs(char:GetDescendants()) do
-                if part:IsA("BasePart") then part.CanCollide = false end
+                if part:IsA("BasePart") then
+                    part.CanCollide = false
+                end
             end
         end
     end
 end)
 
+-- ============================================================
+-- SHIFT LOCK (independente da UI/Manager; desliga apenas ao morrer)
+-- ============================================================
 local shiftLockDeathConn = nil
+
 local function restaurarEstadoShiftLockNormal()
     UserInputService.MouseBehavior = Enum.MouseBehavior.Default
     local char = LocalPlayer.Character
@@ -423,7 +116,10 @@ local function restaurarEstadoShiftLockNormal()
 end
 
 local function conectarMorteShiftLock(char)
-    if shiftLockDeathConn then shiftLockDeathConn:Disconnect() shiftLockDeathConn = nil end
+    if shiftLockDeathConn then
+        shiftLockDeathConn:Disconnect()
+        shiftLockDeathConn = nil
+    end
     if not char then return end
     local hum = char:FindFirstChildOfClass("Humanoid") or char:WaitForChild("Humanoid", 10)
     if hum then
@@ -434,30 +130,42 @@ local function conectarMorteShiftLock(char)
     end
 end
 
-if LocalPlayer.Character then conectarMorteShiftLock(LocalPlayer.Character) end
-LocalPlayer.CharacterAdded:Connect(function(char) conectarMorteShiftLock(char) end)
+if LocalPlayer.Character then
+    conectarMorteShiftLock(LocalPlayer.Character)
+end
+
+LocalPlayer.CharacterAdded:Connect(function(char)
+    conectarMorteShiftLock(char)
+end)
 
 CoreGui:GetAttributeChangedSignal("GlobalShiftLockActive"):Connect(function()
-    if not CoreGui:GetAttribute("GlobalShiftLockActive") then restaurarEstadoShiftLockNormal() end
+    if not CoreGui:GetAttribute("GlobalShiftLockActive") then
+        restaurarEstadoShiftLockNormal()
+    end
 end)
 
 RunService.RenderStepped:Connect(function()
     if not CoreGui:GetAttribute("GlobalShiftLockActive") then return end
+
     local char = LocalPlayer.Character
     local camera = workspace.CurrentCamera
     if not char or not camera then return end
+
     local hum = char:FindFirstChildOfClass("Humanoid")
     local rootPart = char:FindFirstChild("HumanoidRootPart")
+
     if hum and rootPart and hum.Health > 0 then
         UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
         hum.CameraOffset = Vector3.new(0, 0, 0)
         hum.AutoRotate = false
+
         local _, yAngle, _ = camera.CFrame:ToEulerAnglesYXZ()
         rootPart.CFrame = CFrame.new(rootPart.Position) * CFrame.Angles(0, yAngle, 0)
     end
 end)
 
 local idleStartTime = nil
+
 RunService.Heartbeat:Connect(function()
     if CoreGui:GetAttribute("GlobalFreezeActive") then
         local char = LocalPlayer.Character
@@ -493,21 +201,145 @@ CoreGui:GetAttributeChangedSignal("GlobalFreezeActive"):Connect(function()
     end
 end)
 
-local antiCollisionData = {}
+-- ============================================================
+-- [ANTI-FLING] Configuração e lógica
+-- ============================================================
+local AntiFlingConfig = {
+    VelocidadeMaximaLinear = 120,     -- limite horizontal (studs/s)
+    VelocidadeMaximaAngular = 25,     -- limite de giro (rad/s)
+    LimiteVerticalSuperior = 200,     -- acima disso = fling pra cima
+    LimiteVerticalInferior = -300,    -- abaixo disso = fling pra baixo
+    RemoverObjetosFling = true,       -- remove BodyVelocity/LinearVelocity/etc suspeitos
+    LimparAoCadastrarChar = true,
+}
+
+local antiFlingConnection = nil
+local antiFlingCharConn = nil
+local antiFlingConstrucoesCriadas = {}
+
+-- Remove objetos de força/velocidade suspeitos injetados no personagem
+local function limparObjetosFling(char)
+    if not AntiFlingConfig.RemoverObjetosFling or not char then return end
+    for _, desc in ipairs(char:GetDescendants()) do
+        if desc:IsA("BodyMover") or desc:IsA("LinearVelocity") or desc:IsA("VectorForce")
+           or desc:IsA("BodyVelocity") or desc:IsA("BodyAngularVelocity")
+           or desc:IsA("AlignOrientation") or desc:IsA("Torque") then
+            local nome = string.lower(desc.Name)
+            if string.find(nome, "fling") or string.find(nome, "exploit")
+               or string.find(nome, "hack") or desc.Parent == char then
+                pcall(function() desc:Destroy() end)
+            end
+        end
+    end
+end
+
+local function resetarVelocidades(rootPart)
+    pcall(function()
+        rootPart.AssemblyLinearVelocity = Vector3.zero
+        rootPart.AssemblyAngularVelocity = Vector3.zero
+    end)
+end
+
+local function antiFlingLoop()
+    if not CoreGui:GetAttribute("GlobalAntiFlingActive") then return end
+    local char = LocalPlayer.Character
+    if not char then return end
+    local root = char:FindFirstChild("HumanoidRootPart")
+    if not root or not root:IsA("BasePart") then return end
+
+    -- 1) Angular anômalo
+    local angVel = root.AssemblyAngularVelocity
+    if angVel.Magnitude > AntiFlingConfig.VelocidadeMaximaAngular then
+        resetarVelocidades(root)
+    end
+
+    -- 2) Linear horizontal anômalo
+    local linVel = root.AssemblyLinearVelocity
+    local horizontal = Vector3.new(linVel.X, 0, linVel.Z)
+    if horizontal.Magnitude > AntiFlingConfig.VelocidadeMaximaLinear then
+        root.AssemblyLinearVelocity = Vector3.new(0, math.clamp(linVel.Y, -100, 60), 0)
+    end
+
+    -- 3) Vertical extremo (fling clássico)
+    if linVel.Y > AntiFlingConfig.LimiteVerticalSuperior
+       or linVel.Y < AntiFlingConfig.LimiteVerticalInferior then
+        resetarVelocidades(root)
+    end
+end
+
+local function ativarAntiFling()
+    if antiFlingConnection then
+        antiFlingConnection:Disconnect()
+        antiFlingConnection = nil
+    end
+    antiFlingConnection = RunService.Stepped:Connect(antiFlingLoop)
+
+    -- Limpa objetos suspeitos já existentes no personagem atual
+    if LocalPlayer.Character then
+        limparObjetosFling(LocalPlayer.Character)
+    end
+
+    -- Monitora novos personagens
+    if antiFlingCharConn then antiFlingCharConn:Disconnect() end
+    antiFlingCharConn = LocalPlayer.CharacterAdded:Connect(function(char)
+        task.wait(0.5)
+        if CoreGui:GetAttribute("GlobalAntiFlingActive") then
+            limparObjetosFling(char)
+        end
+    end)
+end
+
+local function desativarAntiFling()
+    if antiFlingConnection then
+        antiFlingConnection:Disconnect()
+        antiFlingConnection = nil
+    end
+    if antiFlingCharConn then
+        antiFlingCharConn:Disconnect()
+        antiFlingCharConn = nil
+    end
+    -- Limpa quaisquer construções auxiliares (se houver no futuro)
+    for _, obj in ipairs(antiFlingConstrucoesCriadas) do
+        if obj and obj.Parent then pcall(function() obj:Destroy() end) end
+    end
+    table.clear(antiFlingConstrucoesCriadas)
+end
+
+CoreGui:GetAttributeChangedSignal("GlobalAntiFlingActive"):Connect(function()
+    if CoreGui:GetAttribute("GlobalAntiFlingActive") then
+        ativarAntiFling()
+    else
+        desativarAntiFling()
+    end
+end)
+
+if CoreGui:GetAttribute("GlobalAntiFlingActive") then
+    task.spawn(ativarAntiFling)
+end
+-- ============================================================
+-- FIM [ANTI-FLING]
+-- ============================================================
+
+local antiCollisionData = {} 
 local antiCollisionConnection = nil
 
 local function processarPartAntiColisao(part)
     if not CoreGui:GetAttribute("GlobalAntiCollisionActive") then return end
     if part:IsA("BasePart") and not part.Anchored and antiCollisionData[part] == nil then
-        antiCollisionData[part] = part.CanCollide
+        antiCollisionData[part] = part.CanCollide 
         part.CanCollide = false
     end
 end
 
 local function desativarAntiColisao()
-    if antiCollisionConnection then antiCollisionConnection:Disconnect() antiCollisionConnection = nil end
+    if antiCollisionConnection then
+        antiCollisionConnection:Disconnect()
+        antiCollisionConnection = nil
+    end
     for part, originalCanCollide in pairs(antiCollisionData) do
-        if part and part.Parent then pcall(function() part.CanCollide = originalCanCollide end) end
+        if part and part.Parent then
+            pcall(function() part.CanCollide = originalCanCollide end)
+        end
     end
     antiCollisionData = {}
 end
@@ -531,10 +363,13 @@ local ClassesDoLag = { ["Sound"] = true, ["ParticleEmitter"] = true, ["Explosion
 local function neutralizarBomba(objeto)
     if not CoreGui:GetAttribute("GlobalAntiLagActive") or not objeto or not objeto.Parent then return end
     if LocalPlayer.Character and objeto:IsDescendantOf(LocalPlayer.Character) then return end
+
     local nome, classe = objeto.Name, objeto.ClassName
+
     if ItensDaBomba[nome] or ClassesDoLag[classe] then
         local touchInterest = objeto:FindFirstChildOfClass("TouchInterest")
         if touchInterest then touchInterest:Destroy() end
+
         if objeto:IsA("BasePart") and nome ~= "Fire" then
             objeto.Transparency, objeto.CanCollide, objeto.Size = 1, false, Vector3.zero
         elseif ClassesDoLag[classe] or nome == "Fire" or nome == "sire1" then
@@ -545,17 +380,20 @@ local function neutralizarBomba(objeto)
 end
 
 workspace.DescendantAdded:Connect(neutralizarBomba)
+
 local function aplicarAntiLagInicial()
     if CoreGui:GetAttribute("GlobalAntiLagActive") then
         local descendants = workspace:GetDescendants()
         for i = 1, #descendants do neutralizarBomba(descendants[i]) end
     end
 end
+
 CoreGui:GetAttributeChangedSignal("GlobalAntiLagActive"):Connect(aplicarAntiLagInicial)
 if CoreGui:GetAttribute("GlobalAntiLagActive") then task.spawn(aplicarAntiLagInicial) end
 
 local DISTANCIA_DESPERTADA = math.huge
 local clickConnection = nil
+
 local function expandirBotoesExistentes(estado)
     local distancia = estado and DISTANCIA_DESPERTADA or 32
     for _, objeto in pairs(workspace:GetDescendants()) do
@@ -564,9 +402,11 @@ local function expandirBotoesExistentes(estado)
         end
     end
 end
+
 local function gerenciarClick1e30()
     local ativo = CoreGui:GetAttribute("GlobalClickActive")
     if clickConnection then clickConnection:Disconnect() clickConnection = nil end
+
     if ativo then
         expandirBotoesExistentes(true)
         clickConnection = workspace.DescendantAdded:Connect(function(objeto)
@@ -574,6 +414,7 @@ local function gerenciarClick1e30()
                 objeto.MaxActivationDistance = DISTANCIA_DESPERTADA
             end
         end)
+
         task.spawn(function()
             while CoreGui:GetAttribute("GlobalClickActive") do
                 pcall(function()
@@ -592,11 +433,12 @@ local function gerenciarClick1e30()
         expandirBotoesExistentes(false)
     end
 end
+
 CoreGui:GetAttributeChangedSignal("GlobalClickActive"):Connect(gerenciarClick1e30)
 if CoreGui:GetAttribute("GlobalClickActive") then task.spawn(gerenciarClick1e30) end
 
 -- ============================================================
--- PAINEL PRINCIPAL (Design atualizado conforme imagem)
+-- PAINEL PRINCIPAL (afetado pelo UIScale)
 -- ============================================================
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "HumanoidStatusGUI"
@@ -626,107 +468,31 @@ local function create(className, properties)
     return inst
 end
 
-local MainFrameBorder = create("Frame", {
-    Name = "MainFrameBorder",
-    Size = UDim2.fromOffset(280, 330),
-    Position = UDim2.new(0.5, -140, 0.5, -165),
-    BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-    BorderSizePixel = 0,
-    Active = true,
-    Parent = ScreenGui
-})
+local MainFrameBorder = create("Frame", {Name = "MainFrameBorder", Size = UDim2.fromOffset(265, 310), Position = UDim2.new(0.5, -132, 0.5, -155), BackgroundColor3 = Color3.fromRGB(255, 255, 255), BorderSizePixel = 0, Active = true, Parent = ScreenGui})
+local MainFrame = create("Frame", {Name = "MainFrame", Size = UDim2.new(1, -6, 1, -6), Position = UDim2.fromOffset(3, 3), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BorderSizePixel = 0, ZIndex = 2, Parent = MainFrameBorder})
 
-local MainFrame = create("Frame", {
-    Name = "MainFrame",
-    Size = UDim2.new(1, -6, 1, -6),
-    Position = UDim2.fromOffset(3, 3),
-    BackgroundColor3 = Color3.fromRGB(0, 0, 0),
-    BorderSizePixel = 0,
-    ZIndex = 2,
-    Parent = MainFrameBorder
-})
+create("TextLabel", {Name = "TitleLabel", Size = UDim2.new(1, 0, 0, 35), Position = UDim2.fromOffset(0, 6), BackgroundTransparency = 1, Text = "VIEW STATUS HUMANOID", TextColor3 = Color3.fromRGB(255, 255, 255), Font = Enum.Font.Arcade, TextSize = 22, ZIndex = 3, Parent = MainFrame})
 
-create("TextLabel", {
-    Name = "TitleLabel",
-    Size = UDim2.new(1, 0, 0, 35),
-    Position = UDim2.fromOffset(0, 6),
-    BackgroundTransparency = 1,
-    Text = "VIEW STATUS HUMANOID",
-    TextColor3 = Color3.fromRGB(255, 255, 255),
-    Font = Enum.Font.Arcade,
-    TextSize = 22,
-    ZIndex = 3,
-    Parent = MainFrame
-})
-
-create("ImageLabel", {
-    Name = "AvatarImage",
-    Size = UDim2.fromOffset(105, 175),
-    Position = UDim2.fromOffset(155, 55),
-    BackgroundTransparency = 1,
-    Image = TEXTURE_AVATAR_ID,
-    ZIndex = 3,
-    Parent = MainFrame
-})
+create("ImageLabel", {Name = "AvatarImage", Size = UDim2.fromOffset(105, 175), Position = UDim2.fromOffset(140, 55), BackgroundTransparency = 1, Image = TEXTURE_AVATAR_ID, ZIndex = 3, Parent = MainFrame})
 
 local ScrollContainer = create("ScrollingFrame", {
-    Name = "ScrollContainer",
-    Size = UDim2.fromOffset(135, 190),
-    Position = UDim2.fromOffset(8, 55),
-    BackgroundTransparency = 1,
-    BorderSizePixel = 0,
-    ScrollBarThickness = 3,
-    ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255),
-    CanvasSize = UDim2.new(0, 0, 0, 300),
-    ZIndex = 3,
-    Parent = MainFrame
+    Name = "ScrollContainer", Size = UDim2.fromOffset(125, 175), Position = UDim2.fromOffset(8, 55),
+    BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3,
+    ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255), CanvasSize = UDim2.new(0, 0, 0, 290), 
+    ZIndex = 3, Parent = MainFrame
 })
 
-local ButtonContainer = create("Frame", {
-    Name = "ButtonContainer",
-    Size = UDim2.new(1, -8, 1, 0),
-    Position = UDim2.fromOffset(0, 0),
-    BackgroundTransparency = 1,
-    ZIndex = 3,
-    Parent = ScrollContainer
-})
-create("UIListLayout", {
-    Padding = UDim.new(0, 6),
-    SortOrder = Enum.SortOrder.LayoutOrder,
-    Parent = ButtonContainer
-})
+local ButtonContainer = create("Frame", {Name = "ButtonContainer", Size = UDim2.new(1, -8, 1, 0), Position = UDim2.fromOffset(0, 0), BackgroundTransparency = 1, ZIndex = 3, Parent = ScrollContainer})
+create("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = ButtonContainer})
 
 local function criarBotaoMenu(nome, texto, ordem, bloqueado)
     local btn = create("TextButton", {
-        Name = nome,
-        Size = UDim2.new(1, 0, 0, 30),
-        BorderSizePixel = 0,
-        Text = texto,
-        Font = Enum.Font.SourceSansBold,
-        TextSize = 14,
-        LayoutOrder = ordem,
-        ZIndex = 4,
-        BackgroundColor3 = bloqueado and Color3.fromRGB(24, 24, 24) or Color3.fromRGB(45, 45, 45),
-        TextColor3 = bloqueado and Color3.fromRGB(90, 90, 90) or Color3.fromRGB(255, 255, 255),
-        AutoButtonColor = not bloqueado,
-        Parent = ButtonContainer
+        Name = nome, Size = UDim2.new(1, 0, 0, 30), BorderSizePixel = 0, Text = texto, Font = Enum.Font.SourceSansBold, TextSize = 14, LayoutOrder = ordem, ZIndex = 4,
+        BackgroundColor3 = bloqueado and Color3.fromRGB(24, 24, 24) or Color3.fromRGB(45, 45, 45), 
+        TextColor3 = bloqueado and Color3.fromRGB(90, 90, 90) or Color3.fromRGB(255, 255, 255), 
+        AutoButtonColor = not bloqueado, Parent = ButtonContainer
     })
-    -- Borda branca (seleção/ativo) igual à imagem
-    local stroke = Instance.new("UIStroke")
-    stroke.Name = "SelectionStroke"
-    stroke.Color = Color3.fromRGB(255, 255, 255)
-    stroke.Thickness = 1.5
-    stroke.Transparency = 1 -- começa invisível (OFF)
-    stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-    stroke.Parent = btn
     return btn
-end
-
-local function setBotaoSelecionado(btn, selecionado)
-    local stroke = btn:FindFirstChild("SelectionStroke")
-    if stroke then
-        stroke.Transparency = selecionado and 0 or 1
-    end
 end
 
 local BtnAntiLag   = criarBotaoMenu("BtnAntiLag", CoreGui:GetAttribute("GlobalAntiLagActive") and "Anti Lag (ON)" or "Anti Lag (OFF)", 1, false)
@@ -738,84 +504,34 @@ local BtnNoclip    = criarBotaoMenu("BtnNoclip", CoreGui:GetAttribute("GlobalNoc
 local BtnShiftLock = criarBotaoMenu("BtnShiftLock", CoreGui:GetAttribute("GlobalShiftLockActive") and "Shift Lock (ON)" or "Shift Lock (OFF)", 7, false)
 local BtnAntiFling = criarBotaoMenu("BtnAntiFling", CoreGui:GetAttribute("GlobalAntiFlingActive") and "Anti Fling (ON)" or "Anti Fling (OFF)", 8, false)
 
--- Atualiza seleção visual dos botões conforme atributos
-local function atualizarSelecaoBotao(btn, attr)
-    setBotaoSelecionado(btn, CoreGui:GetAttribute(attr) == true)
+local function atualizarTextoShiftLock()
+    if BtnShiftLock and BtnShiftLock.Parent then
+        local ativo = CoreGui:GetAttribute("GlobalShiftLockActive")
+        BtnShiftLock.Text = ativo and "Shift Lock (ON)" or "Shift Lock (OFF)"
+    end
 end
 
-atualizarSelecaoBotao(BtnAntiLag, "GlobalAntiLagActive")
-atualizarSelecaoBotao(BtnAntiSit, "GlobalAntiSitActive")
-atualizarSelecaoBotao(BtnClick, "GlobalClickActive")
-atualizarSelecaoBotao(BtnAntiCol, "GlobalAntiCollisionActive")
-atualizarSelecaoBotao(BtnFreeze, "GlobalFreezeActive")
-atualizarSelecaoBotao(BtnNoclip, "GlobalNoclipActive")
-atualizarSelecaoBotao(BtnShiftLock, "GlobalShiftLockActive")
-atualizarSelecaoBotao(BtnAntiFling, "GlobalAntiFlingActive")
+CoreGui:GetAttributeChangedSignal("GlobalShiftLockActive"):Connect(atualizarTextoShiftLock)
+atualizarTextoShiftLock()
 
-local function conectarAtualizacaoVisual(btn, attr)
-    CoreGui:GetAttributeChangedSignal(attr):Connect(function()
-        atualizarSelecaoBotao(btn, attr)
-    end)
+local function atualizarTextoAntiFling()
+    if BtnAntiFling and BtnAntiFling.Parent then
+        local ativo = CoreGui:GetAttribute("GlobalAntiFlingActive")
+        BtnAntiFling.Text = ativo and "Anti Fling (ON)" or "Anti Fling (OFF)"
+    end
 end
 
-conectarAtualizacaoVisual(BtnAntiLag, "GlobalAntiLagActive")
-conectarAtualizacaoVisual(BtnAntiSit, "GlobalAntiSitActive")
-conectarAtualizacaoVisual(BtnClick, "GlobalClickActive")
-conectarAtualizacaoVisual(BtnAntiCol, "GlobalAntiCollisionActive")
-conectarAtualizacaoVisual(BtnFreeze, "GlobalFreezeActive")
-conectarAtualizacaoVisual(BtnNoclip, "GlobalNoclipActive")
-conectarAtualizacaoVisual(BtnShiftLock, "GlobalShiftLockActive")
-conectarAtualizacaoVisual(BtnAntiFling, "GlobalAntiFlingActive")
+CoreGui:GetAttributeChangedSignal("GlobalAntiFlingActive"):Connect(atualizarTextoAntiFling)
+atualizarTextoAntiFling()
 
--- Botão Close expandido na barra inferior + borda branca ao selecionar
-local BottomBar = create("Frame", {
-    Name = "BottomBar",
-    Size = UDim2.new(1, 0, 0, 55),
-    Position = UDim2.new(0, 0, 1, -55),
-    BackgroundColor3 = Color3.fromRGB(0, 0, 0),
-    BorderSizePixel = 0,
-    ZIndex = 3,
-    Parent = MainFrame
-})
+local BottomBar = create("Frame", {Name = "BottomBar", Size = UDim2.new(1, 0, 0, 55), Position = UDim2.new(0, 0, 1, -55), BackgroundColor3 = Color3.fromRGB(20, 20, 20), BorderSizePixel = 0, ZIndex = 3, Parent = MainFrame})
+local BtnClose = create("TextButton", {Name = "BtnClose", Size = UDim2.fromOffset(130, 30), Position = UDim2.new(0.5, -65, 0.5, -15), BackgroundColor3 = Color3.fromRGB(38, 38, 38), BorderSizePixel = 0, Text = "Close", TextColor3 = Color3.fromRGB(255, 255, 255), Font = Enum.Font.SourceSansBold, TextSize = 15, ZIndex = 4, Parent = BottomBar})
+create("UICorner", {CornerRadius = UDim.new(0, 5), Parent = BtnClose})
 
-local BtnClose = create("TextButton", {
-    Name = "BtnClose",
-    Size = UDim2.new(1, -16, 0, 32),
-    Position = UDim2.new(0, 8, 0.5, -16),
-    BackgroundColor3 = Color3.fromRGB(38, 38, 38),
-    BorderSizePixel = 0,
-    Text = "Close",
-    TextColor3 = Color3.fromRGB(255, 255, 255),
-    Font = Enum.Font.SourceSansBold,
-    TextSize = 15,
-    ZIndex = 4,
-    AutoButtonColor = true,
-    Parent = BottomBar
-})
-
-local closeStroke = Instance.new("UIStroke")
-closeStroke.Name = "SelectionStroke"
-closeStroke.Color = Color3.fromRGB(255, 255, 255)
-closeStroke.Thickness = 1.5
-closeStroke.Transparency = 1
-closeStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-closeStroke.Parent = BtnClose
-
--- Borda branca no Close ao passar o mouse / pressionar
-BtnClose.MouseEnter:Connect(function()
-    closeStroke.Transparency = 0
-end)
-BtnClose.MouseLeave:Connect(function()
-    closeStroke.Transparency = 1
-end)
-BtnClose.MouseButton1Down:Connect(function()
-    closeStroke.Transparency = 0
-end)
-BtnClose.MouseButton1Up:Connect(function()
-    closeStroke.Transparency = 1
-end)
-
--- Botão externo (mantido igual)
+-- ============================================================
+-- BOTÃO EXTERNO EM SCREENGUI SEPARADO (fora do UIScale)
+-- Centro Abs: 135, 47 | Tam: 70, 70 | AnchorPoint: (0.5, 0.5)
+-- ============================================================
 local iconGui = Instance.new("ScreenGui")
 iconGui.Name = "OpenToggleGui"
 iconGui.ResetOnSpawn = false
@@ -866,11 +582,11 @@ OpenCloseIcon.InputEnded:Connect(function(input)
         if (input.Position - dragStartPos).Magnitude < 5 then
             MainFrameBorder.Visible = not MainFrameBorder.Visible
             atualizarTextoShiftLock()
+            atualizarTextoAntiFling()
         end
     end
 end)
 
--- Conexões dos botões
 BtnAntiLag.MouseButton1Click:Connect(function()
     local novoEstado = not CoreGui:GetAttribute("GlobalAntiLagActive")
     CoreGui:SetAttribute("GlobalAntiLagActive", novoEstado)
@@ -916,21 +632,13 @@ end)
 BtnAntiFling.MouseButton1Click:Connect(function()
     local novoEstado = not CoreGui:GetAttribute("GlobalAntiFlingActive")
     CoreGui:SetAttribute("GlobalAntiFlingActive", novoEstado)
-    BtnAntiFling.Text = novoEstado and "Anti Fling (ON)" or "Anti Fling (OFF)"
+    atualizarTextoAntiFling()
 end)
-
-local function atualizarTextoShiftLock()
-    if BtnShiftLock and BtnShiftLock.Parent then
-        local ativo = CoreGui:GetAttribute("GlobalShiftLockActive")
-        BtnShiftLock.Text = ativo and "Shift Lock (ON)" or "Shift Lock (OFF)"
-    end
-end
-CoreGui:GetAttributeChangedSignal("GlobalShiftLockActive"):Connect(atualizarTextoShiftLock)
-atualizarTextoShiftLock()
 
 BtnClose.MouseButton1Click:Connect(function()
     MainFrameBorder.Visible = false
     atualizarTextoShiftLock()
+    atualizarTextoAntiFling()
 end)
 
 --------------------------------------------------
