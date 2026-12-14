@@ -18,7 +18,7 @@ if not CoreGui:GetAttribute("AntiSitInitialized") then
     CoreGui:SetAttribute("GlobalShiftLockActive", false)
 end
 
--- [ANTI-FLING] Inicializa atributo global (fora do bloco acima para garantir existência)
+-- [ANTI-FLING] Garante que o atributo exista (começa OFF, como as outras funções)
 if CoreGui:GetAttribute("GlobalAntiFlingActive") == nil then
     CoreGui:SetAttribute("GlobalAntiFlingActive", false)
 end
@@ -202,22 +202,19 @@ CoreGui:GetAttributeChangedSignal("GlobalFreezeActive"):Connect(function()
 end)
 
 -- ============================================================
--- [ANTI-FLING] Configuração e lógica
+-- [ANTI-FLING] Lógica de proteção contra fling
 -- ============================================================
 local AntiFlingConfig = {
-    VelocidadeMaximaLinear = 120,     -- limite horizontal (studs/s)
-    VelocidadeMaximaAngular = 25,     -- limite de giro (rad/s)
-    LimiteVerticalSuperior = 200,     -- acima disso = fling pra cima
-    LimiteVerticalInferior = -300,    -- abaixo disso = fling pra baixo
-    RemoverObjetosFling = true,       -- remove BodyVelocity/LinearVelocity/etc suspeitos
-    LimparAoCadastrarChar = true,
+    VelocidadeMaximaLinear = 120,
+    VelocidadeMaximaAngular = 25,
+    LimiteVerticalSuperior = 200,
+    LimiteVerticalInferior = -300,
+    RemoverObjetosFling = true,
 }
 
 local antiFlingConnection = nil
 local antiFlingCharConn = nil
-local antiFlingConstrucoesCriadas = {}
 
--- Remove objetos de força/velocidade suspeitos injetados no personagem
 local function limparObjetosFling(char)
     if not AntiFlingConfig.RemoverObjetosFling or not char then return end
     for _, desc in ipairs(char:GetDescendants()) do
@@ -247,20 +244,17 @@ local function antiFlingLoop()
     local root = char:FindFirstChild("HumanoidRootPart")
     if not root or not root:IsA("BasePart") then return end
 
-    -- 1) Angular anômalo
     local angVel = root.AssemblyAngularVelocity
     if angVel.Magnitude > AntiFlingConfig.VelocidadeMaximaAngular then
         resetarVelocidades(root)
     end
 
-    -- 2) Linear horizontal anômalo
     local linVel = root.AssemblyLinearVelocity
     local horizontal = Vector3.new(linVel.X, 0, linVel.Z)
     if horizontal.Magnitude > AntiFlingConfig.VelocidadeMaximaLinear then
         root.AssemblyLinearVelocity = Vector3.new(0, math.clamp(linVel.Y, -100, 60), 0)
     end
 
-    -- 3) Vertical extremo (fling clássico)
     if linVel.Y > AntiFlingConfig.LimiteVerticalSuperior
        or linVel.Y < AntiFlingConfig.LimiteVerticalInferior then
         resetarVelocidades(root)
@@ -274,12 +268,10 @@ local function ativarAntiFling()
     end
     antiFlingConnection = RunService.Stepped:Connect(antiFlingLoop)
 
-    -- Limpa objetos suspeitos já existentes no personagem atual
     if LocalPlayer.Character then
         limparObjetosFling(LocalPlayer.Character)
     end
 
-    -- Monitora novos personagens
     if antiFlingCharConn then antiFlingCharConn:Disconnect() end
     antiFlingCharConn = LocalPlayer.CharacterAdded:Connect(function(char)
         task.wait(0.5)
@@ -298,11 +290,6 @@ local function desativarAntiFling()
         antiFlingCharConn:Disconnect()
         antiFlingCharConn = nil
     end
-    -- Limpa quaisquer construções auxiliares (se houver no futuro)
-    for _, obj in ipairs(antiFlingConstrucoesCriadas) do
-        if obj and obj.Parent then pcall(function() obj:Destroy() end) end
-    end
-    table.clear(antiFlingConstrucoesCriadas)
 end
 
 CoreGui:GetAttributeChangedSignal("GlobalAntiFlingActive"):Connect(function()
