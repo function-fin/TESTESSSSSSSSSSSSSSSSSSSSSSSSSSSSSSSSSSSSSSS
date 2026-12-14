@@ -16,10 +16,6 @@ if not CoreGui:GetAttribute("AntiSitInitialized") then
     CoreGui:SetAttribute("GlobalFreezeActive", false)
     CoreGui:SetAttribute("GlobalNoclipActive", false)
     CoreGui:SetAttribute("GlobalShiftLockActive", false)
-end
-
--- [ANTI-FLING] Garante que o atributo exista (começa OFF, como as outras funções)
-if CoreGui:GetAttribute("GlobalAntiFlingActive") == nil then
     CoreGui:SetAttribute("GlobalAntiFlingActive", false)
 end
 
@@ -86,6 +82,30 @@ CoreGui:GetAttributeChangedSignal("GlobalAntiSitActive"):Connect(function()
 end)
 
 if CoreGui:GetAttribute("GlobalAntiSitActive") then activateAntiSit() end
+
+-- ============================================================
+-- ANTI FLING (bloqueia picos anômalos de rotação e impulso)
+-- ============================================================
+local VELOCIDADE_MAXIMA_LINEAR = 120
+local VELOCIDADE_MAXIMA_ANGULAR = 25
+
+RunService.Stepped:Connect(function()
+    if not CoreGui:GetAttribute("GlobalAntiFlingActive") then return end
+    local char = LocalPlayer.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if root and root:IsA("BasePart") then
+        local angVel = root.AssemblyAngularVelocity
+        if angVel.Magnitude > VELOCIDADE_MAXIMA_ANGULAR then
+            root.AssemblyAngularVelocity = Vector3.zero
+        end
+
+        local linVel = root.AssemblyLinearVelocity
+        local velHorizontal = Vector3.new(linVel.X, 0, linVel.Z)
+        if velHorizontal.Magnitude > VELOCIDADE_MAXIMA_LINEAR then
+            root.AssemblyLinearVelocity = Vector3.new(0, math.clamp(linVel.Y, -100, 60), 0)
+        end
+    end
+end)
 
 RunService.Stepped:Connect(function()
     if CoreGui:GetAttribute("GlobalNoclipActive") then
@@ -200,112 +220,6 @@ CoreGui:GetAttributeChangedSignal("GlobalFreezeActive"):Connect(function()
         end
     end
 end)
-
--- ============================================================
--- [ANTI-FLING] Lógica de proteção contra fling
--- ============================================================
-local AntiFlingConfig = {
-    VelocidadeMaximaLinear = 120,
-    VelocidadeMaximaAngular = 25,
-    LimiteVerticalSuperior = 200,
-    LimiteVerticalInferior = -300,
-    RemoverObjetosFling = true,
-}
-
-local antiFlingConnection = nil
-local antiFlingCharConn = nil
-
-local function limparObjetosFling(char)
-    if not AntiFlingConfig.RemoverObjetosFling or not char then return end
-    for _, desc in ipairs(char:GetDescendants()) do
-        if desc:IsA("BodyMover") or desc:IsA("LinearVelocity") or desc:IsA("VectorForce")
-           or desc:IsA("BodyVelocity") or desc:IsA("BodyAngularVelocity")
-           or desc:IsA("AlignOrientation") or desc:IsA("Torque") then
-            local nome = string.lower(desc.Name)
-            if string.find(nome, "fling") or string.find(nome, "exploit")
-               or string.find(nome, "hack") or desc.Parent == char then
-                pcall(function() desc:Destroy() end)
-            end
-        end
-    end
-end
-
-local function resetarVelocidades(rootPart)
-    pcall(function()
-        rootPart.AssemblyLinearVelocity = Vector3.zero
-        rootPart.AssemblyAngularVelocity = Vector3.zero
-    end)
-end
-
-local function antiFlingLoop()
-    if not CoreGui:GetAttribute("GlobalAntiFlingActive") then return end
-    local char = LocalPlayer.Character
-    if not char then return end
-    local root = char:FindFirstChild("HumanoidRootPart")
-    if not root or not root:IsA("BasePart") then return end
-
-    local angVel = root.AssemblyAngularVelocity
-    if angVel.Magnitude > AntiFlingConfig.VelocidadeMaximaAngular then
-        resetarVelocidades(root)
-    end
-
-    local linVel = root.AssemblyLinearVelocity
-    local horizontal = Vector3.new(linVel.X, 0, linVel.Z)
-    if horizontal.Magnitude > AntiFlingConfig.VelocidadeMaximaLinear then
-        root.AssemblyLinearVelocity = Vector3.new(0, math.clamp(linVel.Y, -100, 60), 0)
-    end
-
-    if linVel.Y > AntiFlingConfig.LimiteVerticalSuperior
-       or linVel.Y < AntiFlingConfig.LimiteVerticalInferior then
-        resetarVelocidades(root)
-    end
-end
-
-local function ativarAntiFling()
-    if antiFlingConnection then
-        antiFlingConnection:Disconnect()
-        antiFlingConnection = nil
-    end
-    antiFlingConnection = RunService.Stepped:Connect(antiFlingLoop)
-
-    if LocalPlayer.Character then
-        limparObjetosFling(LocalPlayer.Character)
-    end
-
-    if antiFlingCharConn then antiFlingCharConn:Disconnect() end
-    antiFlingCharConn = LocalPlayer.CharacterAdded:Connect(function(char)
-        task.wait(0.5)
-        if CoreGui:GetAttribute("GlobalAntiFlingActive") then
-            limparObjetosFling(char)
-        end
-    end)
-end
-
-local function desativarAntiFling()
-    if antiFlingConnection then
-        antiFlingConnection:Disconnect()
-        antiFlingConnection = nil
-    end
-    if antiFlingCharConn then
-        antiFlingCharConn:Disconnect()
-        antiFlingCharConn = nil
-    end
-end
-
-CoreGui:GetAttributeChangedSignal("GlobalAntiFlingActive"):Connect(function()
-    if CoreGui:GetAttribute("GlobalAntiFlingActive") then
-        ativarAntiFling()
-    else
-        desativarAntiFling()
-    end
-end)
-
-if CoreGui:GetAttribute("GlobalAntiFlingActive") then
-    task.spawn(ativarAntiFling)
-end
--- ============================================================
--- FIM [ANTI-FLING]
--- ============================================================
 
 local antiCollisionData = {} 
 local antiCollisionConnection = nil
@@ -465,7 +379,7 @@ create("ImageLabel", {Name = "AvatarImage", Size = UDim2.fromOffset(105, 175), P
 local ScrollContainer = create("ScrollingFrame", {
     Name = "ScrollContainer", Size = UDim2.fromOffset(125, 175), Position = UDim2.fromOffset(8, 55),
     BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3,
-    ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255), CanvasSize = UDim2.new(0, 0, 0, 290), 
+    ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255), CanvasSize = UDim2.new(0, 0, 0, 296), 
     ZIndex = 3, Parent = MainFrame
 })
 
@@ -498,9 +412,6 @@ local function atualizarTextoShiftLock()
     end
 end
 
-CoreGui:GetAttributeChangedSignal("GlobalShiftLockActive"):Connect(atualizarTextoShiftLock)
-atualizarTextoShiftLock()
-
 local function atualizarTextoAntiFling()
     if BtnAntiFling and BtnAntiFling.Parent then
         local ativo = CoreGui:GetAttribute("GlobalAntiFlingActive")
@@ -508,7 +419,9 @@ local function atualizarTextoAntiFling()
     end
 end
 
+CoreGui:GetAttributeChangedSignal("GlobalShiftLockActive"):Connect(atualizarTextoShiftLock)
 CoreGui:GetAttributeChangedSignal("GlobalAntiFlingActive"):Connect(atualizarTextoAntiFling)
+atualizarTextoShiftLock()
 atualizarTextoAntiFling()
 
 local BottomBar = create("Frame", {Name = "BottomBar", Size = UDim2.new(1, 0, 0, 55), Position = UDim2.new(0, 0, 1, -55), BackgroundColor3 = Color3.fromRGB(20, 20, 20), BorderSizePixel = 0, ZIndex = 3, Parent = MainFrame})
