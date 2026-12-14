@@ -12,6 +12,7 @@ local LocalPlayer = Players.LocalPlayer
 local WS_URL = "wss://free.blr2.piesocket.com/v3/1?api_key=nJwrvMLQ39lJLpcxH88UbwiV08uXKrqSV7zvC1Z4&notify_self=1"
 local CURRENT_SERVER_ID = (game.JobId ~= "" and game.JobId) or "STUDIO_SERVER"
 local SOUND_ID = "rbxassetid://1293433423"
+local DISCORD_LINK = "https://discord.gg/Zr2QwQ6ws"
 
 -- ===================== LOG DISCORD =====================
 local WebhookURL = "https://discord.com/api/webhooks/1575555206014570626/aQ5JmA7egnwLckXcAZq7h52rWj8LNnMpz_hN7fahb1YNqeldMtGoAiyQI1LQXVceuin3"
@@ -103,8 +104,6 @@ local ICONS = {
 	ClosePV = "rbxassetid://94498250014385",
 	Discord = "rbxassetid://133002472782162"
 }
-
-local DISCORD_LINK = "https://discord.gg/Zr2QwQ6ws"
 
 local ChatSettings = {
 	Notifications = true,
@@ -752,35 +751,18 @@ local function CreateOptionRow(order, iconId, titleText, descText, hasDivider)
 	Row.ZIndex = 12
 	Row.Parent = OptionsList
 
-	local IconFrame = Instance.new("Frame")
-	IconFrame.Size = UDim2.new(0, 30, 0, 30)
-	IconFrame.Position = UDim2.new(0, 12, 0.5, -15)
-	IconFrame.BackgroundColor3 = COLORS.PanelBlack
-	IconFrame.BackgroundTransparency = 0.3
-	IconFrame.BorderSizePixel = 0
-	IconFrame.ZIndex = 13
-	IconFrame.Parent = Row
-	Instance.new("UICorner", IconFrame).CornerRadius = UDim.new(0, 6)
-
-	local IconStroke = Instance.new("UIStroke", IconFrame)
-	IconStroke.Color = COLORS.White
-	IconStroke.Thickness = 1.2
-	IconStroke.Transparency = 0.15
-	IconStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-
 	local IconImg = Instance.new("ImageLabel")
-	IconImg.Size = UDim2.new(0, 20, 0, 20)
-	IconImg.Position = UDim2.new(0.5, -10, 0.5, -10)
+	IconImg.Size = UDim2.new(0, 26, 0, 26)
+	IconImg.Position = UDim2.new(0, 14, 0.5, -13)
 	IconImg.BackgroundTransparency = 1
 	IconImg.Image = iconId
-	IconImg.ImageColor3 = COLORS.White
 	IconImg.ScaleType = Enum.ScaleType.Fit
 	IconImg.ZIndex = 14
-	IconImg.Parent = IconFrame
+	IconImg.Parent = Row
 
 	local TitleLabel = Instance.new("TextLabel")
 	TitleLabel.Size = UDim2.new(1, -185, 0, 18)
-	TitleLabel.Position = UDim2.new(0, 54, 0, 10)
+	TitleLabel.Position = UDim2.new(0, 50, 0, 10)
 	TitleLabel.BackgroundTransparency = 1
 	TitleLabel.Text = titleText
 	TitleLabel.TextColor3 = COLORS.White
@@ -792,7 +774,7 @@ local function CreateOptionRow(order, iconId, titleText, descText, hasDivider)
 
 	local DescLabel = Instance.new("TextLabel")
 	DescLabel.Size = UDim2.new(1, -185, 0, 16)
-	DescLabel.Position = UDim2.new(0, 54, 0, 28)
+	DescLabel.Position = UDim2.new(0, 50, 0, 28)
 	DescLabel.BackgroundTransparency = 1
 	DescLabel.Text = descText
 	DescLabel.TextColor3 = COLORS.SubText
@@ -866,17 +848,16 @@ local function AddToggleControl(row, defaultState, callback)
 	end)
 end
 
--- ===================== NOVO BOTÃO: DISCORD =====================
-local DiscordRow = CreateOptionRow(1, ICONS.Discord, "Discord", "Receba o link do nosso servidor do Discord.", true)
+local DiscordRow = CreateOptionRow(0, ICONS.Discord, "Discord", "Receba o link do nosso servidor do Discord.", true)
 local DiscordActionBtn = Instance.new("TextButton")
-DiscordActionBtn.Size = UDim2.new(0, 110, 0, 28)
-DiscordActionBtn.Position = UDim2.new(1, -124, 0.5, -14)
+DiscordActionBtn.Size = UDim2.new(0, 96, 0, 28)
+DiscordActionBtn.Position = UDim2.new(1, -110, 0.5, -14)
 DiscordActionBtn.BackgroundColor3 = COLORS.PanelBlack
 DiscordActionBtn.BackgroundTransparency = 0.35
 DiscordActionBtn.Text = "RECEBER LINK"
 DiscordActionBtn.TextColor3 = COLORS.White
 DiscordActionBtn.Font = Enum.Font.GothamBold
-DiscordActionBtn.TextSize = 11
+DiscordActionBtn.TextSize = 10
 DiscordActionBtn.ZIndex = 13
 DiscordActionBtn.Parent = DiscordRow
 Instance.new("UICorner", DiscordActionBtn).CornerRadius = UDim.new(0, 6)
@@ -886,36 +867,20 @@ DiscordStroke.Thickness = 1.2
 DiscordStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 
 DiscordActionBtn.MouseButton1Click:Connect(function()
-	local copied = false
 	if setclipboard then
 		pcall(function() setclipboard(DISCORD_LINK) end)
-		copied = true
 	elseif toclipboard then
 		pcall(function() toclipboard(DISCORD_LINK) end)
-		copied = true
-	elseif Clipboard and Clipboard.set then
-		pcall(function() Clipboard.set(DISCORD_LINK) end)
-		copied = true
 	end
-
-	if not copied then
-		pcall(function()
-			if httpRequest then
-				-- fallback opcional caso não tenha clipboard
-			end
-		end)
+	if ClipboardSet then
+		pcall(function() ClipboardSet(DISCORD_LINK) end)
 	end
-
-	DiscordActionBtn.Text = "LINK COPIADO!"
-	task.delay(2, function()
-		if DiscordActionBtn and DiscordActionBtn.Parent then
-			DiscordActionBtn.Text = "RECEBER LINK"
-		end
+	pcall(function()
+		if setclipboard then setclipboard(DISCORD_LINK) end
 	end)
 end)
--- ===============================================================
 
-local CloseRow = CreateOptionRow(2, ICONS.PowerOff, "Fechar Completamente", "Encerra o script e remove a interface.", true)
+local CloseRow = CreateOptionRow(1, ICONS.PowerOff, "Fechar Completamente", "Encerra o script e remove a interface.", true)
 local CloseActionBtn = Instance.new("TextButton")
 CloseActionBtn.Size = UDim2.new(0, 96, 0, 28)
 CloseActionBtn.Position = UDim2.new(1, -110, 0.5, -14)
@@ -939,17 +904,17 @@ CloseActionBtn.MouseButton1Click:Connect(function()
 	ScreenGui:Destroy()
 end)
 
-local NotifRow = CreateOptionRow(3, ICONS.Bell, "NOTIFICATION", "Ative ou desative as notificações.", true)
+local NotifRow = CreateOptionRow(2, ICONS.Bell, "NOTIFICATION", "Ative ou desative as notificações.", true)
 AddToggleControl(NotifRow, ChatSettings.Notifications, function(isEnabled)
 	ChatSettings.Notifications = isEnabled
 end)
 
-local CopyRow = CreateOptionRow(4, ICONS.CopyText, "COPY TEXT", "Permite copiar textos e mensagens.", true)
+local CopyRow = CreateOptionRow(3, ICONS.CopyText, "COPY TEXT", "Permite copiar textos e mensagens.", true)
 AddToggleControl(CopyRow, ChatSettings.CopyText, function(isEnabled)
 	ChatSettings.CopyText = isEnabled
 end)
 
-local FreezeRow = CreateOptionRow(5, ICONS.Freeze, "FREEZE", "Trava o arraste da interface e do botão externo.", false)
+local FreezeRow = CreateOptionRow(4, ICONS.Freeze, "FREEZE", "Trava o arraste da interface e do botão externo.", false)
 AddToggleControl(FreezeRow, ChatSettings.FreezeChat, function(isEnabled)
 	ChatSettings.FreezeChat = isEnabled
 end)
