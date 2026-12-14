@@ -2,6 +2,7 @@ local UserInputService = game:GetService("UserInputService")
 local CoreGui = game:GetService("CoreGui")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 local LocalPlayer = Players.LocalPlayer
 
 local TEXTURE_AVATAR_ID = "rbxassetid://95756254163657"
@@ -83,30 +84,6 @@ end)
 
 if CoreGui:GetAttribute("GlobalAntiSitActive") then activateAntiSit() end
 
--- ============================================================
--- ANTI FLING (bloqueia picos anômalos de rotação e impulso)
--- ============================================================
-local VELOCIDADE_MAXIMA_LINEAR = 120
-local VELOCIDADE_MAXIMA_ANGULAR = 25
-
-RunService.Stepped:Connect(function()
-    if not CoreGui:GetAttribute("GlobalAntiFlingActive") then return end
-    local char = LocalPlayer.Character
-    local root = char and char:FindFirstChild("HumanoidRootPart")
-    if root and root:IsA("BasePart") then
-        local angVel = root.AssemblyAngularVelocity
-        if angVel.Magnitude > VELOCIDADE_MAXIMA_ANGULAR then
-            root.AssemblyAngularVelocity = Vector3.zero
-        end
-
-        local linVel = root.AssemblyLinearVelocity
-        local velHorizontal = Vector3.new(linVel.X, 0, linVel.Z)
-        if velHorizontal.Magnitude > VELOCIDADE_MAXIMA_LINEAR then
-            root.AssemblyLinearVelocity = Vector3.new(0, math.clamp(linVel.Y, -100, 60), 0)
-        end
-    end
-end)
-
 RunService.Stepped:Connect(function()
     if CoreGui:GetAttribute("GlobalNoclipActive") then
         local char = LocalPlayer.Character
@@ -119,6 +96,311 @@ RunService.Stepped:Connect(function()
         end
     end
 end)
+
+-- ============================================================
+-- ANTI FLING (Remoção contínua e rápida de veículos <Player>Car / Vehicles)
+-- ============================================================
+local ANTI_FLING_CONFIG = {
+    IgnoreOwnVehicle = true, -- mantém o seu próprio veículo intacto
+    ScanInterval = 0.25,     -- intervalo rápido (em segundos) apenas na pasta Vehicles
+}
+
+local removedModels = {} -- [Instance] = true
+local pendingQueue = {}  -- [Instance] = true
+local watchedContainers = {} -- [Instance] = true
+local fallbackParts = {} -- [BasePart] = true
+local linkedChar = {} -- [BasePart] = Model
+local antiFlingConns = {}
+local antiFlingInitialized = false
+
+local function isAntiFlingActive()
+    return CoreGui:GetAttribute("GlobalAntiFlingActive") == true
+end
+
+local function matchesPlayerIdentifier(text: string): boolean
+    local lower = string.lower(text)
+    local userLower = string.lower(LocalPlayer.Name)
+    local dispLower = string.lower(LocalPlayer.DisplayName)
+
+    if userLower ~= "" and string.find(lower, userLower, 1, true) then
+        return true
+    end
+    if dispLower ~= "" and string.find(lower, dispLower, 1, true) then
+        return true
+    end
+    return false
+end
+
+local function isOwnVehicle(model: Instance): boolean
+    if not ANTI_FLING_CONFIG.IgnoreOwnVehicle then
+        return false
+    end
+
+    if matchesPlayerIdentifier(model.Name) then
+        return true
+    end
+
+    local owner = model:FindFirstChild("Owner")
+    if owner then
+        if owner:IsA("ObjectValue") and owner.Value == LocalPlayer then
+            return true
+        end
+        if owner:IsA("StringValue") and matchesPlayerIdentifier(owner.Value) then
+            return true
+        end
+        if (owner:IsA("IntValue") or owner:IsA("NumberValue")) and owner.Value == LocalPlayer.UserId then
+            return true
+        end
+    end
+
+    local attrOwner = model:GetAttribute("Owner") or model:GetAttribute("Player")
+    if typeof(attrOwner) == "string" and matchesPlayerIdentifier(attrOwner) then
+        return true
+    elseif typeof(attrOwner) == "number" and attrOwner == LocalPlayer.UserId then
+        return true
+    end
+
+    local char = LocalPlayer.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if hum and hum.SeatPart and hum.SeatPart:IsDescendantOf(model) then
+        return true
+    end
+
+    return false
+end
+
+local function isVehicleModel(inst: Instance): boolean
+    if not inst or not inst:IsA("Model") then
+        return false
+    end
+
+    local nameLower = string.lower(inst.Name)
+    local endsWithCar = string.sub(nameLower, -3) == "car"
+    local inVehiclesFolder = inst.Parent ~= nil and string.lower(inst.Parent.Name) == "vehicles"
+    local hasVehicleMarkers = inst:FindFirstChild("Config") ~= nil
+        or inst:FindFirstChild("Owner") ~= nil
+        or (inst.PrimaryPart ~= nil and string.lower(inst.PrimaryPart.Name) == "platform")
+
+    return endsWithCar or (inVehiclesFolder and (endsWithCar or hasVehicleMarkers))
+end
+
+local function getVehicleAncestor(inst: Instance?): Model?
+    local curr = inst
+    for _ = 1, 8 do
+        if not curr or curr == Workspace or curr == game then
+            break
+        end
+        if isVehicleModel(curr) then
+            return curr :: Model
+        end
+        curr = curr.Parent
+    end
+    return nil
+end
+
+local function linkBodyNoCollision(part: BasePart, char: Model?)
+    if not char or linkedChar[part] == char then
+        return
+    end
+    linkedChar[part] = char
+    for _, bp in ipairs(char:GetChildren()) do
+        if bp:IsA("BasePart") then
+            pcall(function()
+                local ncc = Instance.new("NoCollisionConstraint")
+                ncc.Part0 = part
+                ncc.Part1 = bp
+                ncc.Parent = part
+            end)
+        end
+    end
+end
+
+local function disarmAndDestroyVehicle(model: Model)
+    if not isAntiFlingActive() or removedModels[model] then
+        return
+    end
+    if isOwnVehicle(model) then
+        return
+    end
+
+    removedModels[model] = true
+
+    for _, desc in ipairs(model:GetDescendants()) do
+        if desc:IsA("BasePart") then
+            pcall(function()
+                desc.CanCollide = false
+                desc.CanTouch = false
+                desc.AssemblyLinearVelocity = Vector3.zero
+                desc.AssemblyAngularVelocity = Vector3.zero
+                if desc:IsA("Seat") or desc:IsA("VehicleSeat") then
+                    desc.Disabled = true
+                end
+            end)
+        elseif desc:IsA("TouchTransmitter") or desc:IsA("Weld") or desc:IsA("ManualWeld") then
+            pcall(function()
+                desc:Destroy()
+            end)
+        end
+    end
+
+    pcall(function()
+        model:Destroy()
+    end)
+end
+
+local function processCandidate(inst: Instance?)
+    if not isAntiFlingActive() or not inst or not inst.Parent then
+        return
+    end
+
+    if isVehicleModel(inst) then
+        disarmAndDestroyVehicle(inst :: Model)
+        return
+    end
+
+    local veh = getVehicleAncestor(inst)
+    if veh then
+        disarmAndDestroyVehicle(veh)
+        return
+    end
+
+    if inst:IsA("BasePart") and (inst:IsA("VehicleSeat") or string.lower(inst.Name) == "platform") then
+        local parentVeh = getVehicleAncestor(inst)
+        if parentVeh and isOwnVehicle(parentVeh) then
+            return
+        end
+        fallbackParts[inst] = true
+        pcall(function()
+            inst.CanCollide = false
+            inst.CanTouch = false
+            if inst:IsA("VehicleSeat") then
+                inst.Disabled = true
+            end
+        end)
+        linkBodyNoCollision(inst, LocalPlayer.Character)
+    end
+end
+
+local function enqueueVehicleCheck(inst: Instance?)
+    if not isAntiFlingActive() or not inst or pendingQueue[inst] then
+        return
+    end
+    pendingQueue[inst] = true
+    task.defer(function()
+        pendingQueue[inst] = nil
+        processCandidate(inst)
+    end)
+end
+
+local function hookVehicleContainer(container: Instance)
+    if watchedContainers[container] then
+        return
+    end
+    watchedContainers[container] = true
+
+    for _, child in ipairs(container:GetChildren()) do
+        enqueueVehicleCheck(child)
+    end
+
+    table.insert(antiFlingConns, container.ChildAdded:Connect(function(child)
+        enqueueVehicleCheck(child)
+        if string.lower(child.Name) == "vehicles" then
+            hookVehicleContainer(child)
+        end
+    end))
+
+    table.insert(antiFlingConns, container.DescendantAdded:Connect(function(desc)
+        enqueueVehicleCheck(desc)
+    end))
+end
+
+local function scanVehiclesNow()
+    if not isAntiFlingActive() then
+        return
+    end
+
+    hookVehicleContainer(Workspace)
+
+    local existingVehicles = Workspace:FindFirstChild("Vehicles")
+    if existingVehicles then
+        hookVehicleContainer(existingVehicles)
+        for _, child in ipairs(existingVehicles:GetChildren()) do
+            if isVehicleModel(child) and not removedModels[child] then
+                disarmAndDestroyVehicle(child :: Model)
+            end
+        end
+    end
+
+    for _, desc in ipairs(Workspace:GetDescendants()) do
+        if string.lower(desc.Name) == "vehicles" then
+            hookVehicleContainer(desc)
+        elseif isVehicleModel(desc) and not removedModels[desc] then
+            disarmAndDestroyVehicle(desc :: Model)
+        end
+    end
+end
+
+local function initAntiFlingSystem()
+    if antiFlingInitialized then
+        return
+    end
+    antiFlingInitialized = true
+
+    local accum = 0
+    table.insert(antiFlingConns, RunService.Heartbeat:Connect(function(dt)
+        if not isAntiFlingActive() then
+            return
+        end
+
+        accum += dt
+        if accum >= ANTI_FLING_CONFIG.ScanInterval then
+            accum = 0
+            local vehFolder = Workspace:FindFirstChild("Vehicles")
+            if vehFolder then
+                if not watchedContainers[vehFolder] then
+                    hookVehicleContainer(vehFolder)
+                end
+                for _, child in ipairs(vehFolder:GetChildren()) do
+                    if isVehicleModel(child) and not removedModels[child] then
+                        disarmAndDestroyVehicle(child :: Model)
+                    end
+                end
+            end
+        end
+
+        local char = LocalPlayer.Character
+        for part in pairs(fallbackParts) do
+            if part and part.Parent then
+                pcall(function()
+                    part.CanCollide = false
+                    part.CanTouch = false
+                    if part:IsA("VehicleSeat") then
+                        part.Disabled = true
+                    end
+                end)
+                linkBodyNoCollision(part, char)
+            else
+                fallbackParts[part] = nil
+                linkedChar[part] = nil
+            end
+        end
+    end))
+end
+
+local function setAntiFlingEnabled(enabled: boolean)
+    if enabled then
+        initAntiFlingSystem()
+        scanVehiclesNow()
+    end
+end
+
+CoreGui:GetAttributeChangedSignal("GlobalAntiFlingActive"):Connect(function()
+    setAntiFlingEnabled(isAntiFlingActive())
+end)
+
+if isAntiFlingActive() then
+    setAntiFlingEnabled(true)
+end
 
 -- ============================================================
 -- SHIFT LOCK (independente da UI/Manager; desliga apenas ao morrer)
@@ -412,6 +694,9 @@ local function atualizarTextoShiftLock()
     end
 end
 
+CoreGui:GetAttributeChangedSignal("GlobalShiftLockActive"):Connect(atualizarTextoShiftLock)
+atualizarTextoShiftLock()
+
 local function atualizarTextoAntiFling()
     if BtnAntiFling and BtnAntiFling.Parent then
         local ativo = CoreGui:GetAttribute("GlobalAntiFlingActive")
@@ -419,9 +704,7 @@ local function atualizarTextoAntiFling()
     end
 end
 
-CoreGui:GetAttributeChangedSignal("GlobalShiftLockActive"):Connect(atualizarTextoShiftLock)
 CoreGui:GetAttributeChangedSignal("GlobalAntiFlingActive"):Connect(atualizarTextoAntiFling)
-atualizarTextoShiftLock()
 atualizarTextoAntiFling()
 
 local BottomBar = create("Frame", {Name = "BottomBar", Size = UDim2.new(1, 0, 0, 55), Position = UDim2.new(0, 0, 1, -55), BackgroundColor3 = Color3.fromRGB(20, 20, 20), BorderSizePixel = 0, ZIndex = 3, Parent = MainFrame})
@@ -558,6 +841,12 @@ task.spawn(function()
             CoreGui:SetAttribute("GlobalFreezeActive", false)
             CoreGui:SetAttribute("GlobalNoclipActive", false)
             CoreGui:SetAttribute("GlobalAntiFlingActive", false)
+            for _, conn in ipairs(antiFlingConns) do
+                if conn and conn.Connected then
+                    pcall(function() conn:Disconnect() end)
+                end
+            end
+            table.clear(antiFlingConns)
             if iconGui then
                 pcall(function() iconGui:Destroy() end)
                 iconGui = nil
