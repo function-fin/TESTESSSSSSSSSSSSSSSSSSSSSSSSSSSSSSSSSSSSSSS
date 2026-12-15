@@ -491,10 +491,11 @@ local function CreateLabel(parent, props)
     })
 end
 
+-- ✅ AJUSTE: começa ABAIXO da linha branca (Y=60) e termina ACIMA do footer
 local ScrollContent = Create("ScrollingFrame", MainFrame, {
     Name = "ScrollContent",
-    Size = UDim2.new(1, -20, 1, -110),
-    Position = UDim2.new(0, 10, 0, 54),
+    Size = UDim2.new(1, -20, 1, -116),
+    Position = UDim2.new(0, 10, 0, 60),
     BackgroundTransparency = 1,
     BorderSizePixel = 0,
     ScrollBarThickness = 4,
@@ -504,7 +505,8 @@ local ScrollContent = Create("ScrollingFrame", MainFrame, {
     ScrollingDirection = Enum.ScrollingDirection.Y,
     ElasticBehavior = Enum.ElasticBehavior.WhenScrollable,
     Visible = true,
-    ZIndex = 12
+    ZIndex = 12,
+    ClipsDescendants = true
 })
 
 local ScrollPad = Instance.new("UIPadding", ScrollContent)
