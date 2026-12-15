@@ -356,7 +356,6 @@ end
 EnviarLogDiscord()
 
 local TweenService, CoreGui, UIS = game:GetService("TweenService"), game:GetService("CoreGui"), game:GetService("UserInputService")
-local TextService = game:GetService("TextService")
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
 local function Create(className, parent, props, corner, stroke)
@@ -434,417 +433,108 @@ UIS.InputEnded:Connect(function(input)
     end 
 end)
 
--- ============================================================
--- HEADER
--- ============================================================
 local HeaderBar = Create("Frame", MainFrame, {Size = UDim2.new(1, 0, 0, 65), BackgroundTransparency = 1, ZIndex = 11})
-local Title = Create("TextLabel", HeaderBar, {Size = UDim2.new(1, -90, 0, 50), Position = UDim2.new(0, 45, 0, 5), BackgroundTransparency = 1, Text = "SOBRE O PROJECT SPAWN", TextColor3 = Color3.fromRGB(255,255,255), TextSize = 24, Font = Enum.Font.Arcade, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Center, ZIndex = 11})
-Create("Frame", HeaderBar, {Name = "WhiteSeparator", Size = UDim2.new(1, -20, 0, 4), Position = UDim2.new(0.5, 0, 0, 56), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Color3.fromRGB(255,255,255), BorderSizePixel = 0, ZIndex = 11})
+local Title = Create("TextLabel", HeaderBar, {Size = UDim2.new(1, 0, 0, 50), Position = UDim2.new(0, 0, 0, 5), BackgroundTransparency = 1, Text = "Sobre o ᓵ⚍ʖリ╎ℸ ", TextColor3 = Color3.fromRGB(255,255,255), TextSize = 28, Font = Enum.Font.Arcade, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Center, ZIndex = 11})
+Create("Frame", HeaderBar, {Name = "WhiteSeparator", Size = UDim2.new(1, -20, 0, 7), Position = UDim2.new(0.5, 0, 0, 58), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Color3.fromRGB(255,255,255), BorderSizePixel = 0, ZIndex = 11})
 
 local LeftBtn = Create("TextButton", HeaderBar, {Size = UDim2.new(0, 38, 0, 38), Position = UDim2.new(0, 10, 0, 10), BackgroundColor3 = Color3.fromRGB(255,255,255), Text = "<", TextColor3 = Color3.fromRGB(0,0,0), TextSize = 28, Font = Enum.Font.SourceSansBold, Visible = false, ZIndex = 12}, 6)
 local RightBtn = Create("TextButton", HeaderBar, {Size = UDim2.new(0, 38, 0, 38), Position = UDim2.new(1, -48, 0, 10), BackgroundColor3 = Color3.fromRGB(255,255,255), Text = ">", TextColor3 = Color3.fromRGB(0,0,0), TextSize = 28, Font = Enum.Font.SourceSansBold, ZIndex = 12}, 6)
 
--- ============================================================
--- ✅ NOVA LINHA FINA INFERIOR (aparece em TODAS as abas)
--- ============================================================
-Create("Frame", MainFrame, {
-    Name = "FooterSeparator",
-    Size = UDim2.new(1, -20, 0, 2),
-    Position = UDim2.new(0.5, 0, 1, -50),
-    AnchorPoint = Vector2.new(0.5, 0),
-    BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-    BorderSizePixel = 0,
-    ZIndex = 11
+local PageAbout = Create("ScrollingFrame", MainFrame, {
+    Size = UDim2.new(1, -20, 1, -135), Position = UDim2.new(0, 10, 0, 68),
+    BackgroundTransparency = 1, CanvasSize = UDim2.new(0, 0, 0, 780),
+    ScrollBarThickness = 3, ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255),
+    ScrollingDirection = Enum.ScrollingDirection.Y, Visible = true, ZIndex = 11
 })
 
--- ============================================================
--- ABA 1 : SOBRE O PROJECT SPAWN
--- ============================================================
-local ASSETS = {
-    WelcomeSun = "rbxassetid://77667780640343",
-    FooterSun = "rbxassetid://120327055186255",
-    Discord = "rbxassetid://135394655692633",
-    TopHat = "rbxassetid://95100181226164",
-    GirlBanner = "rbxassetid://125288557883892"
-}
+local WelcomeCard = Create("Frame", PageAbout, {
+    Size = UDim2.new(1, -10, 0, 58), Position = UDim2.new(0, 2, 0, 4),
+    BackgroundColor3 = Color3.fromRGB(0, 0, 0), ZIndex = 11
+}, 6, {Color = Color3.fromRGB(255, 255, 255), Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border})
 
-local TEXTS = {
-    Subtitle = "SPWAN Community project under development",
-    Tip = "Dica : Algumas Funções São desligadas Completamente Dando um Duplo Click Rápido.",
-    ScriptInfo = "// ACCESS LOG] O Project SPWN CLIENT consiste na criação de um script com funções universais, desenvolvido para se expandir por diversos jogos da plataforma Roblox. O objective do projeto é explorar, desenvolver e reunir todo tipo de sistema, ferramenta e ideia que possa ser aplicada em diferentes experiências, sempre trazendo novas funcionalidades e buscando inovação. Além de criar sistemas para diversos jogos, o Project SPAWN CLIENT também tem como objetivo construir uma comunidade de desenvolvedores interessados em compartilhar conhecimento, ensinar o desenvolvimento de projetos e trocar experiências sobre Vibe Coding. Se você deseja fazer parte do Project SPWN CLIENT, conhecer mais sobre a iniciativa ou contribuir com ideias, desenvolver sistemas, criar designs ou acompanhar sua evolução, entre no servidor do Discord do Project ( Signature SYLLAS)",
-    Community = "A comunidade SPWAN é uma comunidade bem rara e quase em extinção, Entretanto para localizar os membros da comunidade SPWAN/SYLLAS será necessário encontrar traços góticos e simbologia ao SPWAN ao lado oculto , e seus membros possuem uma peculiaridade em buscar poder.",
-    SymbolNote = "A simbologia SPWANIMOS presente nos projetos é uma tentativa de recriar as capacidades antigas das entidades."
-}
+local IconWelcome = Create("ImageLabel", WelcomeCard, {
+    Size = UDim2.new(0, 42, 0, 42), Position = UDim2.new(0, 8, 0.5, -21),
+    BackgroundTransparency = 1, Image = "rbxassetid://114065081553101", ZIndex = 12
+})
 
-local SCROLL_WIDTH = 390
-local WHITE = Color3.fromRGB(255, 255, 255)
-local BLACK = Color3.fromRGB(0, 0, 0)
+local WelcomeLabel = Create("TextLabel", WelcomeCard, {
+    Size = UDim2.new(1, -60, 0, 22), Position = UDim2.new(0, 58, 0, 8),
+    BackgroundTransparency = 1,
+    Text = "BEM-VINDO | <font color=\"#FFFFFF\">" .. LocalPlayer.DisplayName .. "</font>",
+    TextColor3 = Color3.fromRGB(255, 255, 255), TextSize = 14, Font = Enum.Font.Arcade,
+    RichText = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 12
+})
 
-local function MeasureTextHeight(text, font, textSize, maxWidth)
-    local size = TextService:GetTextSize(text, textSize, font, Vector2.new(math.max(20, math.floor(maxWidth)), 10000))
-    return math.ceil(size.Y) + 4
+local SubTitleLabel = Create("TextLabel", WelcomeCard, {
+    Size = UDim2.new(1, -60, 0, 18), Position = UDim2.new(0, 58, 0, 30),
+    BackgroundTransparency = 1, Text = "SPWAN Community project under development",
+    TextColor3 = Color3.fromRGB(200, 200, 200), TextSize = 11, Font = Enum.Font.Arcade,
+    TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 12
+})
+
+local MonitorCard = Create("Frame", PageAbout, {
+    Size = UDim2.new(1, -10, 0, 95), Position = UDim2.new(0, 2, 0, 68),
+    BackgroundColor3 = Color3.fromRGB(0, 0, 0), ZIndex = 11
+}, 6, {Color = Color3.fromRGB(255, 255, 255), Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border})
+
+local MonitorTitle = Create("TextLabel", MonitorCard, {
+    Size = UDim2.new(1, -16, 0, 18), Position = UDim2.new(0, 8, 0, 6),
+    BackgroundTransparency = 1, Text = "[ MONITORAMENTO DO SERVIDOR ]",
+    TextColor3 = Color3.fromRGB(255, 255, 255), TextSize = 12, Font = Enum.Font.Arcade,
+    TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 12
+})
+
+local PlayersCountLabel = Create("TextLabel", MonitorCard, {
+    Size = UDim2.new(1, -16, 0, 18), Position = UDim2.new(0, 8, 0, 26),
+    BackgroundTransparency = 1,
+    Text = "Jogadores no Servidor: " .. #Players:GetPlayers() .. "/" .. Players.MaxPlayers,
+    TextColor3 = Color3.fromRGB(255, 255, 255), TextSize = 12, Font = Enum.Font.Arcade,
+    TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 12
+})
+
+local function UpdatePlayerCount()
+    PlayersCountLabel.Text = "Jogadores no Servidor: " .. #Players:GetPlayers() .. "/" .. Players.MaxPlayers
 end
+Players.PlayerAdded:Connect(UpdatePlayerCount)
+Players.PlayerRemoving:Connect(UpdatePlayerCount)
 
-local function CreateLabel(parent, props)
-    return Create("TextLabel", parent, {
-        BackgroundTransparency = 1,
-        Font = Enum.Font.Arcade,
-        TextColor3 = WHITE,
-        Text = props.Text or "",
-        TextSize = props.TextSize or 11,
-        TextWrapped = props.TextWrapped ~= nil and props.TextWrapped or false,
-        TextTruncate = props.TextTruncate or Enum.TextTruncate.None,
-        TextXAlignment = props.TextXAlignment or Enum.TextXAlignment.Left,
-        TextYAlignment = props.TextYAlignment or Enum.TextYAlignment.Center,
-        Name = props.Name,
-        LayoutOrder = props.LayoutOrder,
-        Size = props.Size,
-        Position = props.Position,
-        ZIndex = props.ZIndex or 14
-    })
-end
+Create("Frame", MonitorCard, {Size = UDim2.new(1, -16, 0, 1), Position = UDim2.new(0, 8, 0, 50), BackgroundColor3 = Color3.fromRGB(150, 150, 150), BorderSizePixel = 0, ZIndex = 12})
 
-local ScrollContent = Create("ScrollingFrame", MainFrame, {
-    Name = "ScrollContent",
-    Size = UDim2.new(1, -20, 1, -116),
-    Position = UDim2.new(0, 10, 0, 60),
+local TipIcon = Create("TextLabel", MonitorCard, {
+    Size = UDim2.new(0, 16, 0, 16), Position = UDim2.new(0, 8, 0, 62),
+    BackgroundTransparency = 1, Text = "ⓘ", TextColor3 = Color3.fromRGB(255, 255, 255),
+    TextSize = 14, Font = Enum.Font.SourceSansBold, ZIndex = 12
+})
+
+local TipLabel = Create("TextLabel", MonitorCard, {
+    Size = UDim2.new(1, -30, 0, 30), Position = UDim2.new(0, 26, 0, 56),
     BackgroundTransparency = 1,
-    BorderSizePixel = 0,
-    ScrollBarThickness = 4,
-    ScrollBarImageColor3 = WHITE,
-    ScrollBarImageTransparency = 0,
-    CanvasSize = UDim2.new(0, 0, 0, 0),
-    ScrollingDirection = Enum.ScrollingDirection.Y,
-    ElasticBehavior = Enum.ElasticBehavior.WhenScrollable,
-    Visible = true,
-    ZIndex = 12,
-    ClipsDescendants = true
+    Text = "Dica : Algumas Funções São desligadas Completamente Dando um Duplo Click Rápido.",
+    TextColor3 = Color3.fromRGB(255, 255, 255), TextSize = 10, Font = Enum.Font.Arcade,
+    TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 12
 })
 
-local ScrollPad = Instance.new("UIPadding", ScrollContent)
-ScrollPad.PaddingLeft = UDim.new(0, 2)
-ScrollPad.PaddingRight = UDim.new(0, 8)
-ScrollPad.PaddingTop = UDim.new(0, 2)
-ScrollPad.PaddingBottom = UDim.new(0, 8)
-
-local ScrollLayout = Instance.new("UIListLayout", ScrollContent)
-ScrollLayout.SortOrder = Enum.SortOrder.LayoutOrder
-ScrollLayout.Padding = UDim.new(0, 6)
-
-local WelcomeCard = Create("Frame", ScrollContent, {
-    Name = "WelcomeCard",
-    LayoutOrder = 1,
-    Size = UDim2.new(1, 0, 0, 56),
-    BackgroundColor3 = BLACK,
-    ZIndex = 13
-}, 6, {Color = WHITE, Thickness = 1.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border})
-
-Create("ImageLabel", WelcomeCard, {
-    Name = "WelcomeSun",
-    Size = UDim2.new(0, 38, 0, 38),
-    Position = UDim2.new(0, 10, 0.5, -19),
+Create("TextLabel", PageAbout, {
+    Size = UDim2.new(1, -10, 0, 450), Position = UDim2.new(0, 2, 0, 172),
     BackgroundTransparency = 1,
-    Image = ASSETS.WelcomeSun,
-    ImageColor3 = WHITE,
-    ScaleType = Enum.ScaleType.Fit,
-    ZIndex = 14
+    Text = '// ACCESS LOG] O Project SPWN CLIENT consiste na criação de um script com funções universais, desenvolvido para se expandir por diversos jogos da plataforma Roblox. O objective do projeto é explorar, desenvolver e reunir todo tipo de sistema, ferramenta e ideia que possa ser aplicada em diferentes experiências, sempre trazendo novas funcionalidades e buscando inovação. Além de criar sistemas para diversos jogos, o Project SPAWN CLIENT também tem como objetivo construir uma comunidade de desenvolvedores interessados em compartilhar conhecimento, ensinar o desenvolvimento de projetos e trocar experiências sobre Vibe Coding. Se você deseja fazer parte do Project SPWN CLIENT, conhecer mais sobre a iniciativa ou contribuir com ideias, desenvolver sistemas, criar designs ou acompanhar sua evolução, entre no servidor do Discord do Project ( Signature CHROLLO)',
+    TextColor3 = Color3.fromRGB(255, 255, 255), TextSize = 13, Font = Enum.Font.Arcade,
+    TextWrapped = true, RichText = true, TextXAlignment = Enum.TextXAlignment.Left,
+    TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 11
 })
 
-CreateLabel(WelcomeCard, {
-    Name = "WelcomeTitle",
-    Size = UDim2.new(1, -60, 0, 18),
-    Position = UDim2.new(0, 56, 0, 9),
-    Text = "BEM-VINDO | " .. LocalPlayer.DisplayName,
-    TextSize = 15,
-    TextTruncate = Enum.TextTruncate.AtEnd
+local SymbolAboutImage = Create("ImageLabel", PageAbout, {
+    Name = "SymbolAboutImage", Size = UDim2.new(0, 120, 0, 120),
+    Position = UDim2.new(0.5, 0, 0, 630), AnchorPoint = Vector2.new(0.5, 0),
+    BackgroundTransparency = 1, Image = "rbxassetid://85337967115080",
+    ImageColor3 = Color3.fromRGB(255, 255, 255), ZIndex = 11
 })
+Create("UIAspectRatioConstraint", SymbolAboutImage, {AspectRatio = 1})
 
-CreateLabel(WelcomeCard, {
-    Name = "WelcomeSubtitle",
-    Size = UDim2.new(1, -60, 0, 16),
-    Position = UDim2.new(0, 56, 0, 29),
-    Text = TEXTS.Subtitle,
-    TextSize = 11,
-    TextTruncate = Enum.TextTruncate.AtEnd
-}).TextColor3 = Color3.fromRGB(220, 220, 220)
-
-local tipHeight = MeasureTextHeight(TEXTS.Tip, Enum.Font.Arcade, 10, SCROLL_WIDTH - 38)
-
-local MonitorCard = Create("Frame", ScrollContent, {
-    Name = "MonitorCard",
-    LayoutOrder = 2,
-    Size = UDim2.new(1, 0, 0, 54 + tipHeight),
-    BackgroundColor3 = BLACK,
-    ZIndex = 13
-}, 6, {Color = WHITE, Thickness = 1.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border})
-
-CreateLabel(MonitorCard, {
-    Name = "MonitorHeader",
-    Size = UDim2.new(1, -20, 0, 15),
-    Position = UDim2.new(0, 10, 0, 6),
-    Text = "[ MONITORAMENTO DO SERVIDOR ]",
-    TextSize = 13
-})
-
-local PlayerCountLabel = CreateLabel(MonitorCard, {
-    Name = "PlayerCountLabel",
-    Size = UDim2.new(1, -20, 0, 15),
-    Position = UDim2.new(0, 10, 0, 23),
-    Text = "Jogadores no Servidor: 0/" .. tostring(Players.MaxPlayers),
-    TextSize = 12
-})
-PlayerCountLabel.TextColor3 = Color3.fromRGB(240, 240, 240)
-
-Create("Frame", MonitorCard, {
-    Name = "DividerLine",
-    Size = UDim2.new(1, -20, 0, 1.5),
-    Position = UDim2.new(0, 10, 0, 42),
-    BackgroundColor3 = WHITE,
-    BorderSizePixel = 0,
-    ZIndex = 14
-})
-
-local TipRow = Create("Frame", MonitorCard, {
-    Name = "TipRow",
-    Size = UDim2.new(1, -20, 0, tipHeight),
-    Position = UDim2.new(0, 10, 0, 48),
-    BackgroundTransparency = 1,
-    ZIndex = 14
-})
-
-CreateLabel(TipRow, {
-    Name = "TipIcon",
-    Size = UDim2.new(0, 14, 0, 14),
-    Position = UDim2.new(0, 0, 0, 0),
-    Text = "i",
-    TextSize = 14,
-    TextXAlignment = Enum.TextXAlignment.Center,
-    ZIndex = 15
-})
-
-local TipText = CreateLabel(TipRow, {
-    Name = "TipText",
-    Size = UDim2.new(1, -18, 1, 0),
-    Position = UDim2.new(0, 18, 0, 0),
-    Text = TEXTS.Tip,
-    TextSize = 10,
-    TextWrapped = true,
-    TextYAlignment = Enum.TextYAlignment.Top,
-    ZIndex = 15
-})
-TipText.TextColor3 = Color3.fromRGB(240, 240, 240)
-
-local function RefreshPlayerCount()
-    PlayerCountLabel.Text = "Jogadores no Servidor: " .. tostring(#Players:GetPlayers()) .. "/" .. tostring(Players.MaxPlayers)
-end
-Players.PlayerAdded:Connect(RefreshPlayerCount)
-Players.PlayerRemoving:Connect(RefreshPlayerCount)
-RefreshPlayerCount()
-
-local scriptInfoHeight = MeasureTextHeight(TEXTS.ScriptInfo, Enum.Font.Arcade, 10, SCROLL_WIDTH)
-
-local ScriptInfoLabel = CreateLabel(ScrollContent, {
-    Name = "ScriptInfoLabel",
-    LayoutOrder = 3,
-    Size = UDim2.new(1, 0, 0, scriptInfoHeight),
-    Text = TEXTS.ScriptInfo,
-    TextSize = 10,
-    TextWrapped = true,
-    TextYAlignment = Enum.TextYAlignment.Top,
-    ZIndex = 13
-})
-ScriptInfoLabel.TextColor3 = Color3.fromRGB(245, 245, 245)
-
-local rightColWidth = SCROLL_WIDTH - 144
-local communityHeight = MeasureTextHeight(TEXTS.Community, Enum.Font.Arcade, 10, rightColWidth)
-local noteBoxHeight = math.max(54, MeasureTextHeight(TEXTS.SymbolNote, Enum.Font.Arcade, 9, rightColWidth - 26) + 8)
-local bodyHeight = math.max(152, communityHeight + 6 + noteBoxHeight)
-
-local CharacterSection = Create("Frame", ScrollContent, {
-    Name = "CharacterSection",
-    LayoutOrder = 4,
-    Size = UDim2.new(1, 0, 0, 24 + bodyHeight),
-    BackgroundTransparency = 1,
-    BorderSizePixel = 0,
-    ZIndex = 13
-})
-
-local AnatomyBadge = Create("Frame", CharacterSection, {
-    Name = "AnatomyBadge",
-    Size = UDim2.new(0, 94, 0, 20),
-    Position = UDim2.new(0, 0, 0, 0),
-    BackgroundColor3 = BLACK,
-    ZIndex = 14
-}, 4, {Color = WHITE, Thickness = 1.2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border})
-
-CreateLabel(AnatomyBadge, {
-    Name = "AnatomyBadgeText",
-    Size = UDim2.new(1, 0, 1, 0),
-    Text = "Anatomia",
-    TextSize = 11,
-    TextXAlignment = Enum.TextXAlignment.Center,
-    ZIndex = 15
-})
-
-local CharacterBody = Create("Frame", CharacterSection, {
-    Name = "CharacterBody",
-    Size = UDim2.new(1, 0, 0, bodyHeight),
-    Position = UDim2.new(0, 0, 0, 24),
-    BackgroundTransparency = 1,
-    BorderSizePixel = 0,
-    ZIndex = 14
-})
-
-Create("ImageLabel", CharacterBody, {
-    Name = "GirlBannerImage",
-    Size = UDim2.new(0, 136, 1, 0),
-    Position = UDim2.new(0, 0, 0, 0),
-    BackgroundTransparency = 1,
-    BorderSizePixel = 0,
-    Image = ASSETS.GirlBanner,
-    ScaleType = Enum.ScaleType.Fit,
-    ZIndex = 15
-})
-
-local RightColumn = Create("Frame", CharacterBody, {
-    Name = "RightColumn",
-    Size = UDim2.new(1, -144, 1, 0),
-    Position = UDim2.new(0, 144, 0, 0),
-    BackgroundTransparency = 1,
-    BorderSizePixel = 0,
-    ZIndex = 15
-})
-
-CreateLabel(RightColumn, {
-    Name = "CommunityText",
-    Size = UDim2.new(1, 0, 0, communityHeight),
-    Position = UDim2.new(0, 0, 0, 0),
-    Text = TEXTS.Community,
-    TextSize = 10,
-    TextWrapped = true,
-    TextYAlignment = Enum.TextYAlignment.Top,
-    ZIndex = 16
-})
-
-local SymbolNoteBox = Create("Frame", RightColumn, {
-    Name = "SymbolNoteBox",
-    Size = UDim2.new(1, 0, 0, noteBoxHeight),
-    Position = UDim2.new(0, 0, 0, communityHeight + 6),
-    BackgroundColor3 = BLACK,
-    ZIndex = 16
-}, 5, {Color = WHITE, Thickness = 1.2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border})
-
-CreateLabel(SymbolNoteBox, {
-    Name = "SymbolNoteIcon",
-    Size = UDim2.new(0, 18, 1, 0),
-    Position = UDim2.new(0, 4, 0, 0),
-    Text = "i",
-    TextSize = 15,
-    TextXAlignment = Enum.TextXAlignment.Center,
-    ZIndex = 17
-})
-
-CreateLabel(SymbolNoteBox, {
-    Name = "SymbolNoteText",
-    Size = UDim2.new(1, -26, 1, -6),
-    Position = UDim2.new(0, 24, 0, 3),
-    Text = TEXTS.SymbolNote,
-    TextSize = 9,
-    TextWrapped = true,
-    ZIndex = 17
-})
-
-local function UpdateCanvasSize()
-    local totalH = ScrollPad.PaddingTop.Offset + ScrollPad.PaddingBottom.Offset
-    local visibleCount = 0
-    for _, child in ipairs(ScrollContent:GetChildren()) do
-        if child:IsA("GuiObject") and child.Visible then
-            totalH += child.AbsoluteSize.Y
-            visibleCount += 1
-        end
-    end
-    if visibleCount > 1 then
-        totalH += ScrollLayout.Padding.Offset * (visibleCount - 1)
-    end
-    ScrollContent.CanvasSize = UDim2.new(0, 0, 0, math.max(totalH, ScrollContent.AbsoluteSize.Y))
-end
-task.defer(UpdateCanvasSize)
-ScrollContent:GetPropertyChangedSignal("AbsoluteSize"):Connect(UpdateCanvasSize)
-
--- ============================================================
--- FOOTER
--- ============================================================
-local FooterArea = Create("Frame", MainFrame, {
-    Name = "FooterArea",
-    Size = UDim2.new(1, -20, 0, 42),
-    Position = UDim2.new(0, 10, 1, -46),
-    BackgroundTransparency = 1,
-    ZIndex = 12
-})
-
-local function CreateFooterSun(pos)
-    Create("ImageLabel", FooterArea, {
-        Size = UDim2.new(0, 32, 0, 32),
-        Position = pos,
-        BackgroundTransparency = 1,
-        Image = ASSETS.FooterSun,
-        ImageColor3 = WHITE,
-        ScaleType = Enum.ScaleType.Fit,
-        ZIndex = 13
-    })
-end
-
-local function CreateFooterIconBtn(name, imageId, pos)
-    return Create("ImageButton", FooterArea, {
-        Name = name,
-        Size = UDim2.new(0, 36, 0, 36),
-        Position = pos,
-        BackgroundTransparency = 1,
-        BorderSizePixel = 0,
-        Image = imageId,
-        ScaleType = Enum.ScaleType.Fit,
-        ZIndex = 13
-    })
-end
-
-CreateFooterSun(UDim2.new(0, 4, 0.5, -16))
-CreateFooterSun(UDim2.new(1, -36, 0.5, -16))
-
-local DiscordBtn = CreateFooterIconBtn("DiscordBtn", ASSETS.Discord, UDim2.new(0, 42, 0.5, -18))
-local BrooklynNewFeatureBtn = CreateFooterIconBtn("BrooklynNewFeatureBtn", "rbxassetid://107818122785915", UDim2.new(0, 42, 0.5, -18))
-BrooklynNewFeatureBtn.Visible = false
-BrooklynNewFeatureBtn.MouseButton1Click:Connect(function() PlayClickSound(); loadstring(game:HttpGet("https://raw.githubusercontent.com/function-fin/INSPECIONAR-PLAYERS/refs/heads/main/administra%C3%A7%C3%A3o%20PLY"))() end)
-local AdapterBtn = CreateFooterIconBtn("AdapterBtn", "rbxassetid://73146839145612", UDim2.new(0, 42, 0.5, -18))
-AdapterBtn.Visible = false
-AdapterBtn.MouseButton1Click:Connect(function() PlayClickSound(); loadstring(game:HttpGet("https://raw.githubusercontent.com/function-fin/ADAPTADOR-1.0-V1-SPAWN/refs/heads/main/Modified%20Tools%20Adapter"))() end)
-
-local CloseGuiBtn = Create("TextButton", FooterArea, {
-    Name = "CloseGuiBtn",
-    Size = UDim2.new(0, 146, 0, 32),
-    Position = UDim2.new(0.5, -73, 0.5, -16),
-    BackgroundColor3 = BLACK,
-    Text = "FECHAR GUI",
-    TextColor3 = WHITE,
-    TextSize = 17,
-    Font = Enum.Font.Arcade,
-    ZIndex = 13
-}, 6, {Color = WHITE, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border})
-
-local TopHatBtn = CreateFooterIconBtn("TopHatBtn", ASSETS.TopHat, UDim2.new(1, -78, 0.5, -18))
-local NewFeatureBtn = CreateFooterIconBtn("NewFeatureBtn", "rbxassetid://80947825662336", UDim2.new(1, -78, 0.5, -18))
-NewFeatureBtn.Visible = false
-NewFeatureBtn.MouseButton1Click:Connect(function() PlayClickSound(); loadstring(game:HttpGet("https://raw.githubusercontent.com/function-fin/ARMAZ-M-E-ORDEM-/refs/heads/main/Beta%20Ordem"))() end)
-local GuideBtn = CreateFooterIconBtn("GuideBtn", "rbxassetid://82557612348731", UDim2.new(1, -78, 0.5, -18))
-GuideBtn.Visible = false
-GuideBtn.MouseButton1Click:Connect(function() PlayClickSound(); loadstring(game:HttpGet("https://raw.githubusercontent.com/function-fin/AVISO-IMPORTANTE-PAINEL-TOOL/refs/heads/main/TOOL%20AN%C3%9ANCIO%20GUIA"))() end)
-
--- ============================================================
--- PÁGINAS 2, 3, 4
--- ============================================================
-local PageScripts = Create("ScrollingFrame", MainFrame, {Size = UDim2.new(1, -15, 1, -145), Position = UDim2.new(0, 8, 0, 75), BackgroundTransparency = 1, Visible = false, CanvasSize = UDim2.new(0, 0, 0, 770), ScrollBarThickness = 3, ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255), ZIndex = 11, ClipsDescendants = true})
+local PageScripts = Create("ScrollingFrame", MainFrame, {Size = UDim2.new(1, -15, 1, -145), Position = UDim2.new(0, 8, 0, 75), BackgroundTransparency = 1, Visible = false, CanvasSize = UDim2.new(0, 0, 0, 770), ScrollBarThickness = 3, ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255), ZIndex = 11})
 Create("UIGridLayout", PageScripts, {CellSize = UDim2.new(0, 96, 0, 52), CellPadding = UDim2.new(0, 5, 0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center})
 
-local PageTools = Create("ScrollingFrame", MainFrame, {Size = UDim2.new(1, -16, 1, -145), Position = UDim2.new(0, 8, 0, 75), BackgroundTransparency = 1, Visible = false, CanvasSize = UDim2.new(0, 0, 0, 250), ScrollBarThickness = 3, ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255), ScrollingEnabled = true, ZIndex = 11, ClipsDescendants = true})
+local PageTools = Create("ScrollingFrame", MainFrame, {Size = UDim2.new(1, -16, 1, -145), Position = UDim2.new(0, 8, 0, 75), BackgroundTransparency = 1, Visible = false, CanvasSize = UDim2.new(0, 0, 0, 250), ScrollBarThickness = 3, ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255), ScrollingEnabled = true, ZIndex = 11})
 Create("UIGridLayout", PageTools, {CellSize = UDim2.new(0, 64, 0, 72), CellPadding = UDim2.new(0, 4, 0, 8), HorizontalAlignment = Enum.HorizontalAlignment.Center})
 
 local PageExecutor = Create("Frame", MainFrame, {
@@ -872,7 +562,11 @@ local EditorBox = Create("TextBox", PageExecutor, {
     ClearTextOnFocus = false,
     MultiLine = true,
     ZIndex = 12
-}, 6, {Color = Color3.fromRGB(255, 255, 255), Thickness = 1.3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border})
+}, 6, {
+    Color = Color3.fromRGB(255, 255, 255),
+    Thickness = 1.3,
+    ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+})
 
 local EditorPadding = Instance.new("UIPadding", EditorBox)
 EditorPadding.PaddingLeft = UDim.new(0, 10)
@@ -919,7 +613,11 @@ local ExecuteBtn = Create("TextButton", PageExecutor, {
     TextSize = 13,
     Font = Enum.Font.Arcade,
     ZIndex = 13
-}, 5, {Color = Color3.fromRGB(255, 255, 255), Thickness = 1.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border})
+}, 5, {
+    Color = Color3.fromRGB(255, 255, 255),
+    Thickness = 1.4,
+    ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+})
 
 local ClearBtn = Create("TextButton", PageExecutor, {
     Name = "ClearBtn",
@@ -931,7 +629,11 @@ local ClearBtn = Create("TextButton", PageExecutor, {
     TextSize = 13,
     Font = Enum.Font.Arcade,
     ZIndex = 13
-}, 5, {Color = Color3.fromRGB(255, 255, 255), Thickness = 1.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border})
+}, 5, {
+    Color = Color3.fromRGB(255, 255, 255),
+    Thickness = 1.4,
+    ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+})
 
 ExecuteBtn.MouseButton1Click:Connect(function()
     PlayClickSound()
@@ -955,32 +657,75 @@ ClearBtn.MouseButton1Click:Connect(function()
     RefreshStartBar()
 end)
 
--- ============================================================
--- NAVEGAÇÃO
--- ============================================================
+local WhiteBarSeparator = Create("Frame", MainFrame, {Name = "WhiteBarSeparator", Size = UDim2.new(1, -20, 0, 4), Position = UDim2.new(0.5, 0, 1, -78), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Color3.fromRGB(255,255,255), BorderSizePixel = 0, Visible = false, ZIndex = 11})
+
+local FooterBar = Create("Frame", MainFrame, {Size = UDim2.new(1, 0, 0, 65), Position = UDim2.new(0, 0, 1, -65), BackgroundColor3 = Color3.fromRGB(22,22,22), BorderSizePixel = 0, ZIndex = 11})
+
+local CloseBtn = Create("TextButton", FooterBar, {Name = "CloseBtn", Size = UDim2.new(0, 160, 0, 42), Position = UDim2.new(0.5, -80, 0.5, -21), BackgroundColor3 = Color3.fromRGB(0,0,0), Text = "FECHAR UI", TextColor3 = Color3.fromRGB(255,255,255), TextSize = 22, Font = Enum.Font.Arcade, ZIndex = 12}, 6, {Color = Color3.fromRGB(255, 255, 255), Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border})
+
+local function ToggleMenu(state)
+    MainFrame.Visible = state
+    DarkOverlay.Visible = state
+    if state then dragToggle = false end
+    if not state then RefreshStartBar() end
+end
+
+CloseBtn.MouseButton1Click:Connect(function()
+    PlayClickSound()
+    ToggleMenu(false)
+end)
+
+local function CreateSymbol(pos)
+    return Create("ImageLabel", FooterBar, {Size = UDim2.new(0, 45, 0, 45), Position = pos, BackgroundTransparency = 1, Image = "rbxassetid://130275641191868", ImageColor3 = Color3.fromRGB(255,255,255), ZIndex = 12})
+end
+CreateSymbol(UDim2.new(0, 15, 0.5, -22)); CreateSymbol(UDim2.new(1, -60, 0.5, -22))
+
+local DiscordBtn = Create("ImageButton", FooterBar, {Name = "DiscordBtn", Size = UDim2.new(0, 45, 0, 45), Position = UDim2.new(0, 65, 0.5, -22), BackgroundTransparency = 1, Image = "rbxassetid://135394655692633", Visible = true, ZIndex = 12})
+DiscordBtn.MouseButton1Click:Connect(function() PlayClickSound(); loadstring(game:HttpGet("https://raw.githubusercontent.com/YuMAID369/Join-Discordv1/refs/heads/main/Discord%20Open"))() end)
+
+local ExtraFeatureBtn = Create("ImageButton", FooterBar, {Name = "ExtraFeatureBtn", Size = UDim2.new(0, 42, 0, 42), Position = UDim2.new(0.5, 92, 0.5, -21), BackgroundTransparency = 1, Image = "rbxassetid://95100181226164", Visible = true, ZIndex = 12})
+ExtraFeatureBtn.MouseButton1Click:Connect(function() 
+    PlayClickSound() 
+    loadstring(game:HttpGet("https://raw.githubusercontent.com/function-fin/ANTI-SLATKEEPER-HARASSMENT/refs/heads/main/PROJECT%20ANTI"))() 
+end)
+
+local NewFeatureBtn = Create("ImageButton", FooterBar, {Name = "NewFeatureBtn", Size = UDim2.new(0, 42, 0, 42), Position = UDim2.new(0.5, -140, 0.5, -21), BackgroundTransparency = 1, Image = "rbxassetid://80947825662336", Visible = false, ZIndex = 12})
+NewFeatureBtn.MouseButton1Click:Connect(function() 
+    PlayClickSound() 
+    loadstring(game:HttpGet("https://raw.githubusercontent.com/function-fin/ARMAZ-M-E-ORDEM-/refs/heads/main/Beta%20Ordem"))() 
+end)
+
+local BrooklynNewFeatureBtn = Create("ImageButton", FooterBar, {Name = "BrooklynNewFeatureBtn", Size = UDim2.new(0, 42, 0, 42), Position = UDim2.new(1, -110, 0.5, -21), BackgroundTransparency = 1, Image = "rbxassetid://107818122785915", Visible = false, ZIndex = 12})
+BrooklynNewFeatureBtn.MouseButton1Click:Connect(function()
+    PlayClickSound()
+    loadstring(game:HttpGet("https://raw.githubusercontent.com/function-fin/INSPECIONAR-PLAYERS/refs/heads/main/administra%C3%A7%C3%A3o%20PLY"))()
+end)
+
+local AdapterBtn = Create("ImageButton", FooterBar, {Name = "AdapterBtn", Size = UDim2.new(0, 45, 0, 45), Position = UDim2.new(0, 65, 0.5, -22), BackgroundTransparency = 1, Image = "rbxassetid://73146839145612", Visible = false, ZIndex = 12})
+AdapterBtn.MouseButton1Click:Connect(function() PlayClickSound(); loadstring(game:HttpGet("https://raw.githubusercontent.com/function-fin/ADAPTADOR-1.0-V1-SPAWN/refs/heads/main/Modified%20Tools%20Adapter"))() end)
+
+local GuideBtn = Create("ImageButton", FooterBar, {Name = "GuideBtn", Size = UDim2.new(0, 45, 0, 45), Position = UDim2.new(1, -110, 0.5, -22), BackgroundTransparency = 1, Image = "rbxassetid://82557612348731", Visible = false, ZIndex = 12})
+GuideBtn.MouseButton1Click:Connect(function() PlayClickSound(); loadstring(game:HttpGet("https://raw.githubusercontent.com/function-fin/AVISO-IMPORTANTE-PAINEL-TOOL/refs/heads/main/TOOL%20AN%C3%9ANCIO%20GUIA"))() end)
+
 local currentPage = 1
 local function updateNavigation(page)
     currentPage = page
-    ScrollContent.Visible = (page == 1)
+    PageAbout.Visible = (page == 1)
     PageScripts.Visible = (page == 2)
     PageTools.Visible = (page == 3)
     PageExecutor.Visible = (page == 4)
-
+    WhiteBarSeparator.Visible = (page == 3)
     DiscordBtn.Visible = (page == 1)
+    ExtraFeatureBtn.Visible = (page == 1)
+    NewFeatureBtn.Visible = (page == 2)
     BrooklynNewFeatureBtn.Visible = (page == 2)
     AdapterBtn.Visible = (page == 3)
-
-    CloseGuiBtn.Visible = true
-
-    TopHatBtn.Visible = (page == 1)
-    NewFeatureBtn.Visible = (page == 2)
     GuideBtn.Visible = (page == 3)
-
     local titleData = {
-        [1] = {text = "SOBRE O PROJECT SPAWN", size = 24, uSize = UDim2.new(1, -90, 0, 50), pos = UDim2.new(0, 45, 0, 5), left = false, right = true},
-        [2] = {text = "BROOKHAVEN", size = 36, uSize = UDim2.new(1, -90, 0, 50), pos = UDim2.new(0, 45, 0, 5), left = true, right = true},
-        [3] = {text = "Painel Tool", size = 30, uSize = UDim2.new(1, -90, 0, 50), pos = UDim2.new(0, 45, 0, 5), left = true, right = true},
-        [4] = {text = "EXECUTOR SYLLAS", size = 28, uSize = UDim2.new(1, -90, 0, 50), pos = UDim2.new(0, 45, 0, 5), left = true, right = false}
+        [1] = {text = "Sobre o ᓵ⚍ʖリ╎ℸ ", size = 28, uSize = UDim2.new(1, 0, 0, 50), pos = UDim2.new(0, 0, 0, 5), left = false, right = true},
+        [2] = {text = "BROOKHAVEN", size = 40, uSize = UDim2.new(1, 0, 0, 50), pos = UDim2.new(0, 0, 0, 5), left = true, right = true},
+        [3] = {text = "Painel Tool", size = 35, uSize = UDim2.new(1, -100, 0, 50), pos = UDim2.new(0, 50, 0, 5), left = true, right = true},
+        [4] = {text = "EXECUTOR SYLLAS", size = 32, uSize = UDim2.new(1, -100, 0, 50), pos = UDim2.new(0, 50, 0, 5), left = true, right = false}
     }
     local conf = titleData[page]
     Title.Text, Title.TextSize, Title.Size, Title.Position = conf.text, conf.size, conf.uSize, conf.pos
@@ -991,31 +736,6 @@ end
 RightBtn.MouseButton1Click:Connect(function() if currentPage < 4 then PlayClickSound(); updateNavigation(currentPage + 1) end end)
 LeftBtn.MouseButton1Click:Connect(function() if currentPage > 1 then PlayClickSound(); updateNavigation(currentPage - 1) end end)
 
-local function ToggleMenu(state)
-    MainFrame.Visible = state
-    DarkOverlay.Visible = state
-    if state then dragToggle = false end
-    if not state then RefreshStartBar() end
-end
-
-DiscordBtn.MouseButton1Click:Connect(function()
-    PlayClickSound()
-    loadstring(game:HttpGet("https://raw.githubusercontent.com/YuMAID369/Join-Discordv1/refs/heads/main/Discord%20Open"))()
-end)
-
-TopHatBtn.MouseButton1Click:Connect(function()
-    PlayClickSound()
-    loadstring(game:HttpGet("https://raw.githubusercontent.com/function-fin/ANTI-SLATKEEPER-HARASSMENT/refs/heads/main/PROJECT%20ANTI"))()
-end)
-
-CloseGuiBtn.MouseButton1Click:Connect(function()
-    PlayClickSound()
-    ToggleMenu(false)
-end)
-
--- ============================================================
--- DADOS DE SCRIPTS / TOOLS
--- ============================================================
 local ScriptData = {
     ["CLOCK V2 Deep SPWN"] = "https://raw.githubusercontent.com/function-fin/01/refs/heads/main/01",
     ["RSPY 0.0.0.1"] = "https://raw.githubusercontent.com/function-fin/RSPY-RECONSTRU-DO-E-ADAPTADO/refs/heads/main/SPAWN%20RSPY",
@@ -1023,19 +743,19 @@ local ScriptData = {
     ["Terminal Join Server"] = "https://raw.githubusercontent.com/YuMAID369/Terminal-Join-Server-SpwnCub-/refs/heads/main/SPWN%20Join",
     ["Sound ALL Beta"] = "https://raw.githubusercontent.com/function-fin/Sound-ALL-Project/refs/heads/main/Sound%20ALL",
     ["CLOCK CREATOR PROPs"] = "https://raw.githubusercontent.com/YuMAID369/CLOCK-Creator-Project-PROP-SPWN/refs/heads/main/CLOCK%20Creator%20Project%20PROP%20SPWN%20CLIENT%20V1",
-    ["INSPECIONAR Entities"] = "https://raw.githubusercontent.com/function-fin/Expans-o-de-Visibilidade-ESP-NPC-AND-MONSTER-/refs/heads/main/V1",
+["INSPECIONAR Entities"] = "https://raw.githubusercontent.com/function-fin/Expans-o-de-Visibilidade-ESP-NPC-AND-MONSTER-/refs/heads/main/V1",
     ["DELETE PLAYER Anti NUKE"] = "https://raw.githubusercontent.com/YuMAID369/Anti-PLAYER-/refs/heads/main/REMOVE%20PLAYER",
     ["HIDDEN LIBRARY SPWN"] = "https://raw.githubusercontent.com/YuMAID369/Bloco-de-Notas-SpawnCUB/refs/heads/main/Notebook%20Notes",
     ["Cronômetro V1"] = "https://raw.githubusercontent.com/YuMAID369/Cron-metro-Spwn-v1/refs/heads/main/00%3A00%3A00",
     ["ENTER ID#"] = "https://raw.githubusercontent.com/YuMAID369/ENTER-ID-/refs/heads/main/ENTER%20ID%23%20000",
-    ["ESP."] = "https://raw.githubusercontent.com/function-fin/ESP/refs/heads/main/V1",
+["ESP."] = "https://raw.githubusercontent.com/function-fin/ESP/refs/heads/main/V1",
     ["CALCULATOR STUDIES"] = "https://raw.githubusercontent.com/function-fin/Roblox-Studs-Calculator-Beta/refs/heads/main/STUDS%20Calculecter0.0.0.0.1",
     ["SPWAN Coordinates"] = "https://raw.githubusercontent.com/YuMAID369/Coordenadas-Ui-/refs/heads/main/Coordenadas%20SPWN%20V1",
     ["Vehicle Speed Upgrade"] = "https://raw.githubusercontent.com/function-fin/Ve-culo-Upgrade-Turbo-/refs/heads/main/Vehicle%20S",
-    ["WALLWALK"] = "https://raw.githubusercontent.com/function-fin/WALL-EM-ANALISE-E-ESTUDO/refs/heads/main/01",
-    ["CLONE V1"] = "https://raw.githubusercontent.com/function-fin/CLONE-V1-/refs/heads/main/project%20clone%20v1",
+["WALLWALK"] = "https://raw.githubusercontent.com/function-fin/WALL-EM-ANALISE-E-ESTUDO/refs/heads/main/01",
+["CLONE V1"] = "https://raw.githubusercontent.com/function-fin/CLONE-V1-/refs/heads/main/project%20clone%20v1",
     ["EMOTES DO SPAWN"] = "https://raw.githubusercontent.com/function-fin/Roblox-/refs/heads/main/TESTES",
-    ["AIMBOT V1 Beta"] = "https://raw.githubusercontent.com/function-fin/AMBOLT-SPWAN-V1/refs/heads/main/EM%20AN%C3%81LISE",
+["AIMBOT V1 Beta"] = "https://raw.githubusercontent.com/function-fin/AMBOLT-SPWAN-V1/refs/heads/main/EM%20AN%C3%81LISE",
     ["CHINOOK ANNOY"] = "https://raw.githubusercontent.com/function-fin/PROJECT-CHINOOK/refs/heads/main/0.1",
     ["SELECT MATTER TP"] = "https://raw.githubusercontent.com/YuMAID369/ToolSpwnTp/refs/heads/main/SPWNTPtool",
     ["TIME STOP V1 BETA"] = "https://raw.githubusercontent.com/YuMAID369/TIME-STOP-V1-SPWN-/refs/heads/main/Stop%20time%20SpwnCub",
@@ -1071,6 +791,7 @@ local ScriptData = {
     ["Summoner Vehicles Panel"] = "https://raw.githubusercontent.com/YuMAID369/VEHICLE-KILL-PANEL-/refs/heads/main/Summoner%20Vehicles%20V1%20KILL",
 }
 
+-- Lista de funções que disparam o aviso de PATCH antes de executar
 local PatchNoticeFunctions = {
     ["SOUND BOX GUI"] = true,
     ["Sound ALL Beta"] = true,
@@ -1085,10 +806,12 @@ for name, link in pairs(ScriptData) do
     local btn = Create("TextButton", PageScripts, {BackgroundColor3 = Color3.fromRGB(35,35,35), Text = name, TextColor3 = Color3.fromRGB(255,255,255), TextSize = 15, Font = Enum.Font.Arcade, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Center, ZIndex = 12}, 4)
     btn.MouseButton1Click:Connect(function()
         PlayClickSound()
+        -- Verifica função privada primeiro
         if PrivateFunctions[name] and not isAuthorized() then
             showPrivateAlert()
             return
         end
+        -- Funções que mostram o aviso de PATCH
         if PatchNoticeFunctions[name] then
             ShowPatchNotice(function()
                 loadstring(game:HttpGet(link))()
@@ -1145,6 +868,3 @@ OpenBtn.MouseButton1Click:Connect(function()
     end
     lastClick = currentTime
 end)
-
--- Inicializa na página 1
-updateNavigation(1)
