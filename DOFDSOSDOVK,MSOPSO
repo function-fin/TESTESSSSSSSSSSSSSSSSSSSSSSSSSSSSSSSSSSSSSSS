@@ -445,6 +445,19 @@ local LeftBtn = Create("TextButton", HeaderBar, {Size = UDim2.new(0, 38, 0, 38),
 local RightBtn = Create("TextButton", HeaderBar, {Size = UDim2.new(0, 38, 0, 38), Position = UDim2.new(1, -48, 0, 10), BackgroundColor3 = Color3.fromRGB(255,255,255), Text = ">", TextColor3 = Color3.fromRGB(0,0,0), TextSize = 28, Font = Enum.Font.SourceSansBold, ZIndex = 12}, 6)
 
 -- ============================================================
+-- ✅ NOVA LINHA FINA INFERIOR (aparece em TODAS as abas)
+-- ============================================================
+Create("Frame", MainFrame, {
+    Name = "FooterSeparator",
+    Size = UDim2.new(1, -20, 0, 2),
+    Position = UDim2.new(0.5, 0, 1, -50),
+    AnchorPoint = Vector2.new(0.5, 0),
+    BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+    BorderSizePixel = 0,
+    ZIndex = 11
+})
+
+-- ============================================================
 -- ABA 1 : SOBRE O PROJECT SPAWN
 -- ============================================================
 local ASSETS = {
@@ -491,7 +504,6 @@ local function CreateLabel(parent, props)
     })
 end
 
--- ✅ AJUSTE: começa ABAIXO da linha branca (Y=60) e termina ACIMA do footer
 local ScrollContent = Create("ScrollingFrame", MainFrame, {
     Name = "ScrollContent",
     Size = UDim2.new(1, -20, 1, -116),
@@ -760,7 +772,7 @@ task.defer(UpdateCanvasSize)
 ScrollContent:GetPropertyChangedSignal("AbsoluteSize"):Connect(UpdateCanvasSize)
 
 -- ============================================================
--- FOOTER (alinhado em todas as páginas)
+-- FOOTER
 -- ============================================================
 local FooterArea = Create("Frame", MainFrame, {
     Name = "FooterArea",
@@ -798,7 +810,6 @@ end
 CreateFooterSun(UDim2.new(0, 4, 0.5, -16))
 CreateFooterSun(UDim2.new(1, -36, 0.5, -16))
 
--- Botões da ESQUERDA (posição 0,42)
 local DiscordBtn = CreateFooterIconBtn("DiscordBtn", ASSETS.Discord, UDim2.new(0, 42, 0.5, -18))
 local BrooklynNewFeatureBtn = CreateFooterIconBtn("BrooklynNewFeatureBtn", "rbxassetid://107818122785915", UDim2.new(0, 42, 0.5, -18))
 BrooklynNewFeatureBtn.Visible = false
@@ -807,7 +818,6 @@ local AdapterBtn = CreateFooterIconBtn("AdapterBtn", "rbxassetid://7314683914561
 AdapterBtn.Visible = false
 AdapterBtn.MouseButton1Click:Connect(function() PlayClickSound(); loadstring(game:HttpGet("https://raw.githubusercontent.com/function-fin/ADAPTADOR-1.0-V1-SPAWN/refs/heads/main/Modified%20Tools%20Adapter"))() end)
 
--- Botão CENTRAL (sempre visível)
 local CloseGuiBtn = Create("TextButton", FooterArea, {
     Name = "CloseGuiBtn",
     Size = UDim2.new(0, 146, 0, 32),
@@ -820,7 +830,6 @@ local CloseGuiBtn = Create("TextButton", FooterArea, {
     ZIndex = 13
 }, 6, {Color = WHITE, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border})
 
--- Botões da DIREITA (posição 1,-78)
 local TopHatBtn = CreateFooterIconBtn("TopHatBtn", ASSETS.TopHat, UDim2.new(1, -78, 0.5, -18))
 local NewFeatureBtn = CreateFooterIconBtn("NewFeatureBtn", "rbxassetid://80947825662336", UDim2.new(1, -78, 0.5, -18))
 NewFeatureBtn.Visible = false
@@ -832,10 +841,10 @@ GuideBtn.MouseButton1Click:Connect(function() PlayClickSound(); loadstring(game:
 -- ============================================================
 -- PÁGINAS 2, 3, 4
 -- ============================================================
-local PageScripts = Create("ScrollingFrame", MainFrame, {Size = UDim2.new(1, -15, 1, -145), Position = UDim2.new(0, 8, 0, 75), BackgroundTransparency = 1, Visible = false, CanvasSize = UDim2.new(0, 0, 0, 770), ScrollBarThickness = 3, ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255), ZIndex = 11})
+local PageScripts = Create("ScrollingFrame", MainFrame, {Size = UDim2.new(1, -15, 1, -145), Position = UDim2.new(0, 8, 0, 75), BackgroundTransparency = 1, Visible = false, CanvasSize = UDim2.new(0, 0, 0, 770), ScrollBarThickness = 3, ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255), ZIndex = 11, ClipsDescendants = true})
 Create("UIGridLayout", PageScripts, {CellSize = UDim2.new(0, 96, 0, 52), CellPadding = UDim2.new(0, 5, 0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center})
 
-local PageTools = Create("ScrollingFrame", MainFrame, {Size = UDim2.new(1, -16, 1, -145), Position = UDim2.new(0, 8, 0, 75), BackgroundTransparency = 1, Visible = false, CanvasSize = UDim2.new(0, 0, 0, 250), ScrollBarThickness = 3, ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255), ScrollingEnabled = true, ZIndex = 11})
+local PageTools = Create("ScrollingFrame", MainFrame, {Size = UDim2.new(1, -16, 1, -145), Position = UDim2.new(0, 8, 0, 75), BackgroundTransparency = 1, Visible = false, CanvasSize = UDim2.new(0, 0, 0, 250), ScrollBarThickness = 3, ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255), ScrollingEnabled = true, ZIndex = 11, ClipsDescendants = true})
 Create("UIGridLayout", PageTools, {CellSize = UDim2.new(0, 64, 0, 72), CellPadding = UDim2.new(0, 4, 0, 8), HorizontalAlignment = Enum.HorizontalAlignment.Center})
 
 local PageExecutor = Create("Frame", MainFrame, {
@@ -947,7 +956,7 @@ ClearBtn.MouseButton1Click:Connect(function()
 end)
 
 -- ============================================================
--- NAVEGAÇÃO (rodapé sempre alinhado)
+-- NAVEGAÇÃO
 -- ============================================================
 local currentPage = 1
 local function updateNavigation(page)
@@ -957,15 +966,12 @@ local function updateNavigation(page)
     PageTools.Visible = (page == 3)
     PageExecutor.Visible = (page == 4)
 
-    -- Esquerda
     DiscordBtn.Visible = (page == 1)
     BrooklynNewFeatureBtn.Visible = (page == 2)
     AdapterBtn.Visible = (page == 3)
 
-    -- Centro
     CloseGuiBtn.Visible = true
 
-    -- Direita
     TopHatBtn.Visible = (page == 1)
     NewFeatureBtn.Visible = (page == 2)
     GuideBtn.Visible = (page == 3)
