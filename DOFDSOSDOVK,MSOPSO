@@ -491,7 +491,7 @@ local function CreateLabel(parent, props)
     })
 end
 
--- Scroll principal da aba 1 (ajustado para não invadir o footer)
+-- Scroll principal da aba 1
 local ScrollContent = Create("ScrollingFrame", MainFrame, {
     Name = "ScrollContent",
     Size = UDim2.new(1, -20, 1, -110),
@@ -518,7 +518,7 @@ local ScrollLayout = Instance.new("UIListLayout", ScrollContent)
 ScrollLayout.SortOrder = Enum.SortOrder.LayoutOrder
 ScrollLayout.Padding = UDim.new(0, 6)
 
--- 1. Boas-Vindas (agora usando DisplayName/apelido)
+-- 1. Boas-Vindas (DisplayName)
 local WelcomeCard = Create("Frame", ScrollContent, {
     Name = "WelcomeCard",
     LayoutOrder = 1,
@@ -763,7 +763,7 @@ task.defer(UpdateCanvasSize)
 ScrollContent:GetPropertyChangedSignal("AbsoluteSize"):Connect(UpdateCanvasSize)
 
 -- ============================================================
--- FOOTER (novo, único — com FECHAR GUI restaurado)
+-- FOOTER (novo, único — FECHAR GUI SEMPRE visível)
 -- ============================================================
 local FooterArea = Create("Frame", MainFrame, {
     Name = "FooterArea",
@@ -817,7 +817,7 @@ local CloseGuiBtn = Create("TextButton", FooterArea, {
 
 local TopHatBtn = CreateFooterIconBtn("TopHatBtn", ASSETS.TopHat, UDim2.new(1, -78, 0.5, -18))
 
--- Botões extras (ficam ocultos por padrão; aparecem nas páginas 2 e 3)
+-- Botões extras
 local ExtraFeatureBtn = Create("ImageButton", FooterArea, {Name = "ExtraFeatureBtn", Size = UDim2.new(0, 36, 0, 36), Position = UDim2.new(0.5, 92, 0.5, -18), BackgroundTransparency = 1, Image = "rbxassetid://95100181226164", Visible = false, ZIndex = 12})
 ExtraFeatureBtn.MouseButton1Click:Connect(function() PlayClickSound(); loadstring(game:HttpGet("https://raw.githubusercontent.com/function-fin/ANTI-SLATKEEPER-HARASSMENT/refs/heads/main/PROJECT%20ANTI"))() end)
 
@@ -834,7 +834,7 @@ local GuideBtn = Create("ImageButton", FooterArea, {Name = "GuideBtn", Size = UD
 GuideBtn.MouseButton1Click:Connect(function() PlayClickSound(); loadstring(game:HttpGet("https://raw.githubusercontent.com/function-fin/AVISO-IMPORTANTE-PAINEL-TOOL/refs/heads/main/TOOL%20AN%C3%9ANCIO%20GUIA"))() end)
 
 -- ============================================================
--- PÁGINAS 2, 3, 4 (inalteradas)
+-- PÁGINAS 2, 3, 4
 -- ============================================================
 local PageScripts = Create("ScrollingFrame", MainFrame, {Size = UDim2.new(1, -15, 1, -145), Position = UDim2.new(0, 8, 0, 75), BackgroundTransparency = 1, Visible = false, CanvasSize = UDim2.new(0, 0, 0, 770), ScrollBarThickness = 3, ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255), ZIndex = 11})
 Create("UIGridLayout", PageScripts, {CellSize = UDim2.new(0, 96, 0, 52), CellPadding = UDim2.new(0, 5, 0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center})
@@ -951,7 +951,7 @@ ClearBtn.MouseButton1Click:Connect(function()
 end)
 
 -- ============================================================
--- NAVEGAÇÃO
+-- NAVEGAÇÃO (FECHAR GUI visível em TODAS as páginas)
 -- ============================================================
 local currentPage = 1
 local function updateNavigation(page)
@@ -960,9 +960,11 @@ local function updateNavigation(page)
     PageScripts.Visible = (page == 2)
     PageTools.Visible = (page == 3)
     PageExecutor.Visible = (page == 4)
+    -- Ícones de rodapé
     DiscordBtn.Visible = (page == 1)
     TopHatBtn.Visible = (page == 1)
-    CloseGuiBtn.Visible = (page == 1)
+    CloseGuiBtn.Visible = true -- 🔥 SEMPRE visível
+    -- Botões extras
     NewFeatureBtn.Visible = (page == 2)
     BrooklynNewFeatureBtn.Visible = (page == 2)
     AdapterBtn.Visible = (page == 3)
@@ -1007,7 +1009,7 @@ CloseGuiBtn.MouseButton1Click:Connect(function()
 end)
 
 -- ============================================================
--- DADOS DE SCRIPTS / TOOLS (inalterados)
+-- DADOS DE SCRIPTS / TOOLS
 -- ============================================================
 local ScriptData = {
     ["CLOCK V2 Deep SPWN"] = "https://raw.githubusercontent.com/function-fin/01/refs/heads/main/01",
