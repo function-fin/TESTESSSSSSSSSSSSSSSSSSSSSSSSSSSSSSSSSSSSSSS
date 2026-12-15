@@ -518,7 +518,7 @@ local ScrollLayout = Instance.new("UIListLayout", ScrollContent)
 ScrollLayout.SortOrder = Enum.SortOrder.LayoutOrder
 ScrollLayout.Padding = UDim.new(0, 6)
 
--- 1. Boas-Vindas
+-- 1. Boas-Vindas (agora usando DisplayName/apelido)
 local WelcomeCard = Create("Frame", ScrollContent, {
     Name = "WelcomeCard",
     LayoutOrder = 1,
@@ -542,7 +542,7 @@ CreateLabel(WelcomeCard, {
     Name = "WelcomeTitle",
     Size = UDim2.new(1, -60, 0, 18),
     Position = UDim2.new(0, 56, 0, 9),
-    Text = "BEM-VINDO | " .. LocalPlayer.Name,
+    Text = "BEM-VINDO | " .. LocalPlayer.DisplayName,
     TextSize = 15,
     TextTruncate = Enum.TextTruncate.AtEnd
 })
@@ -763,7 +763,7 @@ task.defer(UpdateCanvasSize)
 ScrollContent:GetPropertyChangedSignal("AbsoluteSize"):Connect(UpdateCanvasSize)
 
 -- ============================================================
--- FOOTER (novo, único — substitui totalmente o FooterBar antigo)
+-- FOOTER (novo, único — com FECHAR GUI restaurado)
 -- ============================================================
 local FooterArea = Create("Frame", MainFrame, {
     Name = "FooterArea",
@@ -951,7 +951,7 @@ ClearBtn.MouseButton1Click:Connect(function()
 end)
 
 -- ============================================================
--- NAVEGAÇÃO (sem FooterBar antigo, sem duplicação)
+-- NAVEGAÇÃO
 -- ============================================================
 local currentPage = 1
 local function updateNavigation(page)
