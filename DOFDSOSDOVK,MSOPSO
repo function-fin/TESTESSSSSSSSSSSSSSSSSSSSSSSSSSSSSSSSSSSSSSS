@@ -434,15 +434,18 @@ UIS.InputEnded:Connect(function(input)
     end 
 end)
 
+-- ============================================================
+-- HEADER (ajustado para não sobrepor o título com o botão >)
+-- ============================================================
 local HeaderBar = Create("Frame", MainFrame, {Size = UDim2.new(1, 0, 0, 65), BackgroundTransparency = 1, ZIndex = 11})
-local Title = Create("TextLabel", HeaderBar, {Size = UDim2.new(1, 0, 0, 50), Position = UDim2.new(0, 0, 0, 5), BackgroundTransparency = 1, Text = "SOBRE O PROJECT SPAWN", TextColor3 = Color3.fromRGB(255,255,255), TextSize = 28, Font = Enum.Font.Arcade, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Center, ZIndex = 11})
-Create("Frame", HeaderBar, {Name = "WhiteSeparator", Size = UDim2.new(1, -20, 0, 7), Position = UDim2.new(0.5, 0, 0, 58), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Color3.fromRGB(255,255,255), BorderSizePixel = 0, ZIndex = 11})
+local Title = Create("TextLabel", HeaderBar, {Size = UDim2.new(1, -90, 0, 50), Position = UDim2.new(0, 45, 0, 5), BackgroundTransparency = 1, Text = "SOBRE O PROJECT SPAWN", TextColor3 = Color3.fromRGB(255,255,255), TextSize = 24, Font = Enum.Font.Arcade, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Center, ZIndex = 11})
+Create("Frame", HeaderBar, {Name = "WhiteSeparator", Size = UDim2.new(1, -20, 0, 4), Position = UDim2.new(0.5, 0, 0, 56), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Color3.fromRGB(255,255,255), BorderSizePixel = 0, ZIndex = 11})
 
 local LeftBtn = Create("TextButton", HeaderBar, {Size = UDim2.new(0, 38, 0, 38), Position = UDim2.new(0, 10, 0, 10), BackgroundColor3 = Color3.fromRGB(255,255,255), Text = "<", TextColor3 = Color3.fromRGB(0,0,0), TextSize = 28, Font = Enum.Font.SourceSansBold, Visible = false, ZIndex = 12}, 6)
 local RightBtn = Create("TextButton", HeaderBar, {Size = UDim2.new(0, 38, 0, 38), Position = UDim2.new(1, -48, 0, 10), BackgroundColor3 = Color3.fromRGB(255,255,255), Text = ">", TextColor3 = Color3.fromRGB(0,0,0), TextSize = 28, Font = Enum.Font.SourceSansBold, ZIndex = 12}, 6)
 
 -- ============================================================
--- ABA 1 NOVA (substitui o conteúdo antigo do PageAbout)
+-- ABA 1 NOVA : SOBRE O PROJECT SPAWN
 -- ============================================================
 local ASSETS = {
     WelcomeSun = "rbxassetid://77667780640343",
@@ -488,11 +491,11 @@ local function CreateLabel(parent, props)
     })
 end
 
--- Scroll principal da aba 1
+-- Scroll principal da aba 1 (ajustado para não invadir o footer)
 local ScrollContent = Create("ScrollingFrame", MainFrame, {
     Name = "ScrollContent",
-    Size = UDim2.new(1, -20, 1, -135),
-    Position = UDim2.new(0, 10, 0, 68),
+    Size = UDim2.new(1, -20, 1, -110),
+    Position = UDim2.new(0, 10, 0, 54),
     BackgroundTransparency = 1,
     BorderSizePixel = 0,
     ScrollBarThickness = 4,
@@ -502,7 +505,7 @@ local ScrollContent = Create("ScrollingFrame", MainFrame, {
     ScrollingDirection = Enum.ScrollingDirection.Y,
     ElasticBehavior = Enum.ElasticBehavior.WhenScrollable,
     Visible = true,
-    ZIndex = 11
+    ZIndex = 12
 })
 
 local ScrollPad = Instance.new("UIPadding", ScrollContent)
@@ -758,10 +761,81 @@ local function UpdateCanvasSize()
 end
 task.defer(UpdateCanvasSize)
 ScrollContent:GetPropertyChangedSignal("AbsoluteSize"):Connect(UpdateCanvasSize)
--- ============================================================
--- FIM DA ABA 1 NOVA
--- ============================================================
 
+-- ============================================================
+-- FOOTER (novo, único — substitui totalmente o FooterBar antigo)
+-- ============================================================
+local FooterArea = Create("Frame", MainFrame, {
+    Name = "FooterArea",
+    Size = UDim2.new(1, -20, 0, 42),
+    Position = UDim2.new(0, 10, 1, -46),
+    BackgroundTransparency = 1,
+    ZIndex = 12
+})
+
+local function CreateFooterSun(pos)
+    Create("ImageLabel", FooterArea, {
+        Size = UDim2.new(0, 32, 0, 32),
+        Position = pos,
+        BackgroundTransparency = 1,
+        Image = ASSETS.FooterSun,
+        ImageColor3 = WHITE,
+        ScaleType = Enum.ScaleType.Fit,
+        ZIndex = 13
+    })
+end
+
+local function CreateFooterIconBtn(name, imageId, pos)
+    return Create("ImageButton", FooterArea, {
+        Name = name,
+        Size = UDim2.new(0, 36, 0, 36),
+        Position = pos,
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Image = imageId,
+        ScaleType = Enum.ScaleType.Fit,
+        ZIndex = 13
+    })
+end
+
+CreateFooterSun(UDim2.new(0, 4, 0.5, -16))
+CreateFooterSun(UDim2.new(1, -36, 0.5, -16))
+
+local DiscordBtn = CreateFooterIconBtn("DiscordBtn", ASSETS.Discord, UDim2.new(0, 42, 0.5, -18))
+
+local CloseGuiBtn = Create("TextButton", FooterArea, {
+    Name = "CloseGuiBtn",
+    Size = UDim2.new(0, 146, 0, 32),
+    Position = UDim2.new(0.5, -73, 0.5, -16),
+    BackgroundColor3 = BLACK,
+    Text = "FECHAR GUI",
+    TextColor3 = WHITE,
+    TextSize = 17,
+    Font = Enum.Font.Arcade,
+    ZIndex = 13
+}, 6, {Color = WHITE, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border})
+
+local TopHatBtn = CreateFooterIconBtn("TopHatBtn", ASSETS.TopHat, UDim2.new(1, -78, 0.5, -18))
+
+-- Botões extras (ficam ocultos por padrão; aparecem nas páginas 2 e 3)
+local ExtraFeatureBtn = Create("ImageButton", FooterArea, {Name = "ExtraFeatureBtn", Size = UDim2.new(0, 36, 0, 36), Position = UDim2.new(0.5, 92, 0.5, -18), BackgroundTransparency = 1, Image = "rbxassetid://95100181226164", Visible = false, ZIndex = 12})
+ExtraFeatureBtn.MouseButton1Click:Connect(function() PlayClickSound(); loadstring(game:HttpGet("https://raw.githubusercontent.com/function-fin/ANTI-SLATKEEPER-HARASSMENT/refs/heads/main/PROJECT%20ANTI"))() end)
+
+local NewFeatureBtn = Create("ImageButton", FooterArea, {Name = "NewFeatureBtn", Size = UDim2.new(0, 36, 0, 36), Position = UDim2.new(0.5, -140, 0.5, -18), BackgroundTransparency = 1, Image = "rbxassetid://80947825662336", Visible = false, ZIndex = 12})
+NewFeatureBtn.MouseButton1Click:Connect(function() PlayClickSound(); loadstring(game:HttpGet("https://raw.githubusercontent.com/function-fin/ARMAZ-M-E-ORDEM-/refs/heads/main/Beta%20Ordem"))() end)
+
+local BrooklynNewFeatureBtn = Create("ImageButton", FooterArea, {Name = "BrooklynNewFeatureBtn", Size = UDim2.new(0, 36, 0, 36), Position = UDim2.new(1, -110, 0.5, -18), BackgroundTransparency = 1, Image = "rbxassetid://107818122785915", Visible = false, ZIndex = 12})
+BrooklynNewFeatureBtn.MouseButton1Click:Connect(function() PlayClickSound(); loadstring(game:HttpGet("https://raw.githubusercontent.com/function-fin/INSPECIONAR-PLAYERS/refs/heads/main/administra%C3%A7%C3%A3o%20PLY"))() end)
+
+local AdapterBtn = Create("ImageButton", FooterArea, {Name = "AdapterBtn", Size = UDim2.new(0, 36, 0, 36), Position = UDim2.new(0, 42, 0.5, -18), BackgroundTransparency = 1, Image = "rbxassetid://73146839145612", Visible = false, ZIndex = 12})
+AdapterBtn.MouseButton1Click:Connect(function() PlayClickSound(); loadstring(game:HttpGet("https://raw.githubusercontent.com/function-fin/ADAPTADOR-1.0-V1-SPAWN/refs/heads/main/Modified%20Tools%20Adapter"))() end)
+
+local GuideBtn = Create("ImageButton", FooterArea, {Name = "GuideBtn", Size = UDim2.new(0, 36, 0, 36), Position = UDim2.new(1, -78, 0.5, -18), BackgroundTransparency = 1, Image = "rbxassetid://82557612348731", Visible = false, ZIndex = 12})
+GuideBtn.MouseButton1Click:Connect(function() PlayClickSound(); loadstring(game:HttpGet("https://raw.githubusercontent.com/function-fin/AVISO-IMPORTANTE-PAINEL-TOOL/refs/heads/main/TOOL%20AN%C3%9ANCIO%20GUIA"))() end)
+
+-- ============================================================
+-- PÁGINAS 2, 3, 4 (inalteradas)
+-- ============================================================
 local PageScripts = Create("ScrollingFrame", MainFrame, {Size = UDim2.new(1, -15, 1, -145), Position = UDim2.new(0, 8, 0, 75), BackgroundTransparency = 1, Visible = false, CanvasSize = UDim2.new(0, 0, 0, 770), ScrollBarThickness = 3, ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255), ZIndex = 11})
 Create("UIGridLayout", PageScripts, {CellSize = UDim2.new(0, 96, 0, 52), CellPadding = UDim2.new(0, 5, 0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center})
 
@@ -793,11 +867,7 @@ local EditorBox = Create("TextBox", PageExecutor, {
     ClearTextOnFocus = false,
     MultiLine = true,
     ZIndex = 12
-}, 6, {
-    Color = Color3.fromRGB(255, 255, 255),
-    Thickness = 1.3,
-    ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-})
+}, 6, {Color = Color3.fromRGB(255, 255, 255), Thickness = 1.3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border})
 
 local EditorPadding = Instance.new("UIPadding", EditorBox)
 EditorPadding.PaddingLeft = UDim.new(0, 10)
@@ -844,11 +914,7 @@ local ExecuteBtn = Create("TextButton", PageExecutor, {
     TextSize = 13,
     Font = Enum.Font.Arcade,
     ZIndex = 13
-}, 5, {
-    Color = Color3.fromRGB(255, 255, 255),
-    Thickness = 1.4,
-    ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-})
+}, 5, {Color = Color3.fromRGB(255, 255, 255), Thickness = 1.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border})
 
 local ClearBtn = Create("TextButton", PageExecutor, {
     Name = "ClearBtn",
@@ -860,11 +926,7 @@ local ClearBtn = Create("TextButton", PageExecutor, {
     TextSize = 13,
     Font = Enum.Font.Arcade,
     ZIndex = 13
-}, 5, {
-    Color = Color3.fromRGB(255, 255, 255),
-    Thickness = 1.4,
-    ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-})
+}, 5, {Color = Color3.fromRGB(255, 255, 255), Thickness = 1.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border})
 
 ExecuteBtn.MouseButton1Click:Connect(function()
     PlayClickSound()
@@ -888,56 +950,9 @@ ClearBtn.MouseButton1Click:Connect(function()
     RefreshStartBar()
 end)
 
-local WhiteBarSeparator = Create("Frame", MainFrame, {Name = "WhiteBarSeparator", Size = UDim2.new(1, -20, 0, 4), Position = UDim2.new(0.5, 0, 1, -78), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Color3.fromRGB(255,255,255), BorderSizePixel = 0, Visible = false, ZIndex = 11})
-
-local FooterBar = Create("Frame", MainFrame, {Size = UDim2.new(1, 0, 0, 65), Position = UDim2.new(0, 0, 1, -65), BackgroundColor3 = Color3.fromRGB(22,22,22), BorderSizePixel = 0, ZIndex = 11})
-
-local CloseBtn = Create("TextButton", FooterBar, {Name = "CloseBtn", Size = UDim2.new(0, 160, 0, 42), Position = UDim2.new(0.5, -80, 0.5, -21), BackgroundColor3 = Color3.fromRGB(0,0,0), Text = "FECHAR UI", TextColor3 = Color3.fromRGB(255,255,255), TextSize = 22, Font = Enum.Font.Arcade, ZIndex = 12}, 6, {Color = Color3.fromRGB(255, 255, 255), Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border})
-
-local function ToggleMenu(state)
-    MainFrame.Visible = state
-    DarkOverlay.Visible = state
-    if state then dragToggle = false end
-    if not state then RefreshStartBar() end
-end
-
-CloseBtn.MouseButton1Click:Connect(function()
-    PlayClickSound()
-    ToggleMenu(false)
-end)
-
-local function CreateSymbol(pos)
-    return Create("ImageLabel", FooterBar, {Size = UDim2.new(0, 45, 0, 45), Position = pos, BackgroundTransparency = 1, Image = "rbxassetid://130275641191868", ImageColor3 = Color3.fromRGB(255,255,255), ZIndex = 12})
-end
-CreateSymbol(UDim2.new(0, 15, 0.5, -22)); CreateSymbol(UDim2.new(1, -60, 0.5, -22))
-
-local DiscordBtn = Create("ImageButton", FooterBar, {Name = "DiscordBtn", Size = UDim2.new(0, 45, 0, 45), Position = UDim2.new(0, 65, 0.5, -22), BackgroundTransparency = 1, Image = "rbxassetid://135394655692633", Visible = true, ZIndex = 12})
-DiscordBtn.MouseButton1Click:Connect(function() PlayClickSound(); loadstring(game:HttpGet("https://raw.githubusercontent.com/YuMAID369/Join-Discordv1/refs/heads/main/Discord%20Open"))() end)
-
-local ExtraFeatureBtn = Create("ImageButton", FooterBar, {Name = "ExtraFeatureBtn", Size = UDim2.new(0, 42, 0, 42), Position = UDim2.new(0.5, 92, 0.5, -21), BackgroundTransparency = 1, Image = "rbxassetid://95100181226164", Visible = true, ZIndex = 12})
-ExtraFeatureBtn.MouseButton1Click:Connect(function() 
-    PlayClickSound() 
-    loadstring(game:HttpGet("https://raw.githubusercontent.com/function-fin/ANTI-SLATKEEPER-HARASSMENT/refs/heads/main/PROJECT%20ANTI"))() 
-end)
-
-local NewFeatureBtn = Create("ImageButton", FooterBar, {Name = "NewFeatureBtn", Size = UDim2.new(0, 42, 0, 42), Position = UDim2.new(0.5, -140, 0.5, -21), BackgroundTransparency = 1, Image = "rbxassetid://80947825662336", Visible = false, ZIndex = 12})
-NewFeatureBtn.MouseButton1Click:Connect(function() 
-    PlayClickSound() 
-    loadstring(game:HttpGet("https://raw.githubusercontent.com/function-fin/ARMAZ-M-E-ORDEM-/refs/heads/main/Beta%20Ordem"))() 
-end)
-
-local BrooklynNewFeatureBtn = Create("ImageButton", FooterBar, {Name = "BrooklynNewFeatureBtn", Size = UDim2.new(0, 42, 0, 42), Position = UDim2.new(1, -110, 0.5, -21), BackgroundTransparency = 1, Image = "rbxassetid://107818122785915", Visible = false, ZIndex = 12})
-BrooklynNewFeatureBtn.MouseButton1Click:Connect(function()
-    PlayClickSound()
-    loadstring(game:HttpGet("https://raw.githubusercontent.com/function-fin/INSPECIONAR-PLAYERS/refs/heads/main/administra%C3%A7%C3%A3o%20PLY"))()
-end)
-
-local AdapterBtn = Create("ImageButton", FooterBar, {Name = "AdapterBtn", Size = UDim2.new(0, 45, 0, 45), Position = UDim2.new(0, 65, 0.5, -22), BackgroundTransparency = 1, Image = "rbxassetid://73146839145612", Visible = false, ZIndex = 12})
-AdapterBtn.MouseButton1Click:Connect(function() PlayClickSound(); loadstring(game:HttpGet("https://raw.githubusercontent.com/function-fin/ADAPTADOR-1.0-V1-SPAWN/refs/heads/main/Modified%20Tools%20Adapter"))() end)
-
-local GuideBtn = Create("ImageButton", FooterBar, {Name = "GuideBtn", Size = UDim2.new(0, 45, 0, 45), Position = UDim2.new(1, -110, 0.5, -22), BackgroundTransparency = 1, Image = "rbxassetid://82557612348731", Visible = false, ZIndex = 12})
-GuideBtn.MouseButton1Click:Connect(function() PlayClickSound(); loadstring(game:HttpGet("https://raw.githubusercontent.com/function-fin/AVISO-IMPORTANTE-PAINEL-TOOL/refs/heads/main/TOOL%20AN%C3%9ANCIO%20GUIA"))() end)
-
+-- ============================================================
+-- NAVEGAÇÃO (sem FooterBar antigo, sem duplicação)
+-- ============================================================
 local currentPage = 1
 local function updateNavigation(page)
     currentPage = page
@@ -945,18 +960,19 @@ local function updateNavigation(page)
     PageScripts.Visible = (page == 2)
     PageTools.Visible = (page == 3)
     PageExecutor.Visible = (page == 4)
-    WhiteBarSeparator.Visible = (page == 3)
     DiscordBtn.Visible = (page == 1)
-    ExtraFeatureBtn.Visible = (page == 1)
+    TopHatBtn.Visible = (page == 1)
+    CloseGuiBtn.Visible = (page == 1)
     NewFeatureBtn.Visible = (page == 2)
     BrooklynNewFeatureBtn.Visible = (page == 2)
     AdapterBtn.Visible = (page == 3)
     GuideBtn.Visible = (page == 3)
+    ExtraFeatureBtn.Visible = false
     local titleData = {
-        [1] = {text = "SOBRE O PROJECT SPAWN", size = 28, uSize = UDim2.new(1, 0, 0, 50), pos = UDim2.new(0, 0, 0, 5), left = false, right = true},
-        [2] = {text = "BROOKHAVEN", size = 40, uSize = UDim2.new(1, 0, 0, 50), pos = UDim2.new(0, 0, 0, 5), left = true, right = true},
-        [3] = {text = "Painel Tool", size = 35, uSize = UDim2.new(1, -100, 0, 50), pos = UDim2.new(0, 50, 0, 5), left = true, right = true},
-        [4] = {text = "EXECUTOR SYLLAS", size = 32, uSize = UDim2.new(1, -100, 0, 50), pos = UDim2.new(0, 50, 0, 5), left = true, right = false}
+        [1] = {text = "SOBRE O PROJECT SPAWN", size = 24, uSize = UDim2.new(1, -90, 0, 50), pos = UDim2.new(0, 45, 0, 5), left = false, right = true},
+        [2] = {text = "BROOKHAVEN", size = 36, uSize = UDim2.new(1, -90, 0, 50), pos = UDim2.new(0, 45, 0, 5), left = true, right = true},
+        [3] = {text = "Painel Tool", size = 30, uSize = UDim2.new(1, -90, 0, 50), pos = UDim2.new(0, 45, 0, 5), left = true, right = true},
+        [4] = {text = "EXECUTOR SYLLAS", size = 28, uSize = UDim2.new(1, -90, 0, 50), pos = UDim2.new(0, 45, 0, 5), left = true, right = false}
     }
     local conf = titleData[page]
     Title.Text, Title.TextSize, Title.Size, Title.Position = conf.text, conf.size, conf.uSize, conf.pos
@@ -967,6 +983,32 @@ end
 RightBtn.MouseButton1Click:Connect(function() if currentPage < 4 then PlayClickSound(); updateNavigation(currentPage + 1) end end)
 LeftBtn.MouseButton1Click:Connect(function() if currentPage > 1 then PlayClickSound(); updateNavigation(currentPage - 1) end end)
 
+local function ToggleMenu(state)
+    MainFrame.Visible = state
+    DarkOverlay.Visible = state
+    if state then dragToggle = false end
+    if not state then RefreshStartBar() end
+end
+
+-- Ações do footer
+DiscordBtn.MouseButton1Click:Connect(function()
+    PlayClickSound()
+    loadstring(game:HttpGet("https://raw.githubusercontent.com/YuMAID369/Join-Discordv1/refs/heads/main/Discord%20Open"))()
+end)
+
+TopHatBtn.MouseButton1Click:Connect(function()
+    PlayClickSound()
+    loadstring(game:HttpGet("https://raw.githubusercontent.com/function-fin/ANTI-SLATKEEPER-HARASSMENT/refs/heads/main/PROJECT%20ANTI"))()
+end)
+
+CloseGuiBtn.MouseButton1Click:Connect(function()
+    PlayClickSound()
+    ToggleMenu(false)
+end)
+
+-- ============================================================
+-- DADOS DE SCRIPTS / TOOLS (inalterados)
+-- ============================================================
 local ScriptData = {
     ["CLOCK V2 Deep SPWN"] = "https://raw.githubusercontent.com/function-fin/01/refs/heads/main/01",
     ["RSPY 0.0.0.1"] = "https://raw.githubusercontent.com/function-fin/RSPY-RECONSTRU-DO-E-ADAPTADO/refs/heads/main/SPAWN%20RSPY",
@@ -974,19 +1016,19 @@ local ScriptData = {
     ["Terminal Join Server"] = "https://raw.githubusercontent.com/YuMAID369/Terminal-Join-Server-SpwnCub-/refs/heads/main/SPWN%20Join",
     ["Sound ALL Beta"] = "https://raw.githubusercontent.com/function-fin/Sound-ALL-Project/refs/heads/main/Sound%20ALL",
     ["CLOCK CREATOR PROPs"] = "https://raw.githubusercontent.com/YuMAID369/CLOCK-Creator-Project-PROP-SPWN/refs/heads/main/CLOCK%20Creator%20Project%20PROP%20SPWN%20CLIENT%20V1",
-["INSPECIONAR Entities"] = "https://raw.githubusercontent.com/function-fin/Expans-o-de-Visibilidade-ESP-NPC-AND-MONSTER-/refs/heads/main/V1",
+    ["INSPECIONAR Entities"] = "https://raw.githubusercontent.com/function-fin/Expans-o-de-Visibilidade-ESP-NPC-AND-MONSTER-/refs/heads/main/V1",
     ["DELETE PLAYER Anti NUKE"] = "https://raw.githubusercontent.com/YuMAID369/Anti-PLAYER-/refs/heads/main/REMOVE%20PLAYER",
     ["HIDDEN LIBRARY SPWN"] = "https://raw.githubusercontent.com/YuMAID369/Bloco-de-Notas-SpawnCUB/refs/heads/main/Notebook%20Notes",
     ["Cronômetro V1"] = "https://raw.githubusercontent.com/YuMAID369/Cron-metro-Spwn-v1/refs/heads/main/00%3A00%3A00",
     ["ENTER ID#"] = "https://raw.githubusercontent.com/YuMAID369/ENTER-ID-/refs/heads/main/ENTER%20ID%23%20000",
-["ESP."] = "https://raw.githubusercontent.com/function-fin/ESP/refs/heads/main/V1",
+    ["ESP."] = "https://raw.githubusercontent.com/function-fin/ESP/refs/heads/main/V1",
     ["CALCULATOR STUDIES"] = "https://raw.githubusercontent.com/function-fin/Roblox-Studs-Calculator-Beta/refs/heads/main/STUDS%20Calculecter0.0.0.0.1",
     ["SPWAN Coordinates"] = "https://raw.githubusercontent.com/YuMAID369/Coordenadas-Ui-/refs/heads/main/Coordenadas%20SPWN%20V1",
     ["Vehicle Speed Upgrade"] = "https://raw.githubusercontent.com/function-fin/Ve-culo-Upgrade-Turbo-/refs/heads/main/Vehicle%20S",
-["WALLWALK"] = "https://raw.githubusercontent.com/function-fin/WALL-EM-ANALISE-E-ESTUDO/refs/heads/main/01",
-["CLONE V1"] = "https://raw.githubusercontent.com/function-fin/CLONE-V1-/refs/heads/main/project%20clone%20v1",
+    ["WALLWALK"] = "https://raw.githubusercontent.com/function-fin/WALL-EM-ANALISE-E-ESTUDO/refs/heads/main/01",
+    ["CLONE V1"] = "https://raw.githubusercontent.com/function-fin/CLONE-V1-/refs/heads/main/project%20clone%20v1",
     ["EMOTES DO SPAWN"] = "https://raw.githubusercontent.com/function-fin/Roblox-/refs/heads/main/TESTES",
-["AIMBOT V1 Beta"] = "https://raw.githubusercontent.com/function-fin/AMBOLT-SPWAN-V1/refs/heads/main/EM%20AN%C3%81LISE",
+    ["AIMBOT V1 Beta"] = "https://raw.githubusercontent.com/function-fin/AMBOLT-SPWAN-V1/refs/heads/main/EM%20AN%C3%81LISE",
     ["CHINOOK ANNOY"] = "https://raw.githubusercontent.com/function-fin/PROJECT-CHINOOK/refs/heads/main/0.1",
     ["SELECT MATTER TP"] = "https://raw.githubusercontent.com/YuMAID369/ToolSpwnTp/refs/heads/main/SPWNTPtool",
     ["TIME STOP V1 BETA"] = "https://raw.githubusercontent.com/YuMAID369/TIME-STOP-V1-SPWN-/refs/heads/main/Stop%20time%20SpwnCub",
