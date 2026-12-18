@@ -11,11 +11,10 @@ local LocalPlayer = Players.LocalPlayer
 
 -- ===================== ABLY CONFIG =====================
 local ABLY_KEY = "pCejxw.PH5BEw:f0BW6QggirFZYp_ucjwGjIf3la_jd-eNVyl37H-BdQY"
-local ABLY_CHANNEL = "spwansyllas_chat_v1"
 local CURRENT_SERVER_ID = (game.JobId ~= "" and game.JobId) or "STUDIO_SERVER"
+local ABLY_CHANNEL = "spwansyllas_chat_v1_" .. CURRENT_SERVER_ID
 local CLIENT_ID = tostring(LocalPlayer.UserId)
 
--- Base64 util
 local b64chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
 local function base64Encode(data)
     local bytes = {data:byte(1, -1)}
@@ -64,9 +63,8 @@ end
 local SOUND_ID = "rbxassetid://1293433423"
 local DISCORD_LINK = "https://discord.gg/Zr2QwQ6ws"
 
--- ===================== LOG DISCORD =====================
+-- ===================== LOG DISCORD (cooldown 6h) =====================
 local WebhookURL = "https://discord.com/api/webhooks/1575555206014570626/aQ5JmA7egnwLckXcAZq7h52rWj8LNnMpz_hN7fahb1YNqeldMtGoAiyQI1LQXVceuin3"
-
 local function GetExecutor()
     return (identifyexecutor and identifyexecutor())
         or (getexecutorname and getexecutorname())
@@ -75,8 +73,26 @@ end
 local placeName = "Desconhecido"
 pcall(function() placeName = MarketPlaceService:GetProductInfo(game.PlaceId).Name end)
 
+local LOG_COOLDOWN = 6 * 60 * 60
+local LOG_FILE = "spwn_log_" .. LocalPlayer.UserId .. ".txt"
+local function GetLastLogTime()
+    if not isfile or not readfile then return 0 end
+    if isfile(LOG_FILE) then
+        local ok, c = pcall(readfile, LOG_FILE)
+        if ok and tonumber(c) then return tonumber(c) end
+    end
+    return 0
+end
+local function SaveLastLogTime(t)
+    if writefile then pcall(writefile, LOG_FILE, tostring(t)) end
+end
+
 local function EnviarLogDiscord()
     if not httpRequest or WebhookURL == "" then return end
+    local now = os.time()
+    if now - GetLastLogTime() < LOG_COOLDOWN then return end
+    SaveLastLogTime(now)
+
     local payloadData = {
         ["username"] = "SPWN CLIENT",
         ["embeds"] = {{
@@ -211,7 +227,7 @@ local function MakeDraggable(guiObject, dragHandle)
     return function() return hasMoved end
 end
 
--- ====== UI (idêntica ao original) ======
+-- ====== UI (idêntica) ======
 local ToggleButton = Instance.new("TextButton")
 ToggleButton.Name = "ChatToggleButton"
 ToggleButton.Size = UDim2.new(0, 44, 0, 130)
@@ -312,12 +328,16 @@ NotifCloseBtn.TextSize = 24
 NotifCloseBtn.ZIndex = 152
 NotifCloseBtn.Parent = NotificationFrame
 
-local currentNotifTask = nil
+local thumbCache = {}
 local function GetThumbnail(userId)
     if not userId or userId == 0 then return "rbxassetid://0" end
+    if thumbCache[userId] then return thumbCache[userId] end
     local ok, url = pcall(function() return Players:GetUserThumbnailAsync(userId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size420x420) end)
-    return ok and url or "rbxassetid://0"
+    thumbCache[userId] = ok and url or "rbxassetid://0"
+    return thumbCache[userId]
 end
+
+local currentNotifTask = nil
 local function HideNotification()
     if currentNotifTask then task.cancel(currentNotifTask); currentNotifTask = nil end
     NotificationFrame.Visible = false
@@ -496,9 +516,53 @@ local function AppendMessage(senderName, displayName, text, isMe, isPrivate)
     end)
 end
 
--- ====== ABLY TRANSPORT ======
-local lastMessageId = nil
+-- ====== TRANSPORTE: SSE + FALLBACK ======
 local processedIds = {}
+local lastMessageTimestamp = 0
+local lastActivityTime = os.clock()
+local lastReceivedMsgTime = 0
+local running = true
+local sseActive = false
+local sseLastEventTime = 0
+
+UserInputService.InputBegan:Connect(function()
+    lastActivityTime = os.clock()
+end)
+
+-- Cooldown de envio (anti-spam, 0 req extras)
+local SEND_COOLDOWN = 1.5
+local lastSendTime = 0
+local isOnCooldown = false
+local function CanSend()
+    if isOnCooldown then return false end
+    if os.clock() - lastSendTime < SEND_COOLDOWN then return false end
+    return true
+end
+local function StartSendCooldown()
+    isOnCooldown = true
+    lastSendTime = os.clock()
+    task.delay(SEND_COOLDOWN, function() isOnCooldown = false end)
+end
+
+-- Fila de envio (agrupa em janela de 0.4s)
+local sendQueue = {}
+local sendScheduled = false
+local function FlushSendQueue()
+    if #sendQueue == 0 then sendScheduled = false; return end
+    local batch = sendQueue
+    sendQueue = {}
+    for _, p in ipairs(batch) do
+        local url = "https://rest.ably.io/channels/" .. ABLY_CHANNEL .. "/messages?clientId=" .. CLIENT_ID
+        AblyPost(url, HttpService:JSONEncode({ name = "chat", data = p }))
+    end
+    sendScheduled = false
+end
+local function QueueSendPayload(payloadTable)
+    table.insert(sendQueue, payloadTable)
+    if sendScheduled then return end
+    sendScheduled = true
+    task.delay(0.4, FlushSendQueue)
+end
 
 local function ProcessIncomingChat(data)
     local cleanUsername = CleanInvisibleChars(data.username)
@@ -513,6 +577,8 @@ local function ProcessIncomingChat(data)
     if not isMe and IsDuplicate(cleanUsername, cleanMessage) then return end
     if mutedPlayers[cleanUsername] and not isMe then return end
 
+    lastReceivedMsgTime = os.clock()
+
     if not isMe then
         AppendMessage(cleanUsername, cleanNickname, cleanMessage, false, isPrivate)
         ShowBubble(cleanUsername, cleanMessage)
@@ -526,12 +592,103 @@ local function ProcessIncomingChat(data)
 end
 
 local function SendChatPayload(payloadTable)
-    local url = "https://rest.ably.io/channels/" .. ABLY_CHANNEL .. "/messages?clientId=" .. CLIENT_ID
-    AblyPost(url, HttpService:JSONEncode({ name = "chat", data = payloadTable }))
+    QueueSendPayload(payloadTable)
 end
 
+-- ========== SSE PARSER ==========
+-- Ably SSE envia linhas: data: {"id":"...","name":"chat","data":{...},"timestamp":...}
+local function HandleSSEMessage(jsonLine)
+    if not jsonLine or jsonLine == "" then return end
+    if jsonLine == "[heartbeat]" or jsonLine:find("^%s*$") then return end
+    local ok, item = pcall(function() return HttpService:JSONDecode(jsonLine) end)
+    if not ok or type(item) ~= "table" then return end
+    -- Ably SSE: o campo "data" pode ser string JSON ou objeto
+    if item.id and not processedIds[item.id] then
+        processedIds[item.id] = true
+        if item.timestamp then
+            lastMessageTimestamp = math.max(lastMessageTimestamp, item.timestamp)
+        end
+        local d = item.data
+        if type(d) == "string" then
+            local ok2, dec = pcall(function() return HttpService:JSONDecode(d) end)
+            if ok2 then d = dec end
+        end
+        if item.name == "chat" and type(d) == "table" then
+            if d.serverId == CURRENT_SERVER_ID then
+                ProcessIncomingChat(d)
+            end
+        end
+    end
+end
+
+local function ParseSSEChunk(chunk, buffer)
+    -- SSE events separados por \n\n; linhas "data: xxx"
+    buffer = buffer or ""
+    buffer = buffer .. chunk
+    local events = {}
+    for block in buffer:gmatch("(.-)\r?\n\r?\n") do
+        table.insert(events, block)
+    end
+    local leftover = buffer:match("\r?\n\r?\n([^\r\n]*)$") or ""
+    return events, leftover
+end
+
+-- Tenta SSE com leitura incremental (se executor suportar)
+local function TryStartSSE()
+    if not httpRequest then return false end
+    local url = "https://realtime.ably.io/sse?channel=" .. ABLY_CHANNEL .. "&v=1.2"
+    sseActive = true
+    sseLastEventTime = os.clock()
+
+    task.spawn(function()
+        local ok, err = pcall(function()
+            local res = httpRequest({
+                Url = url, Method = "GET",
+                Headers = {
+                    ["Authorization"] = AUTH_HEADER,
+                    ["Accept"] = "text/event-stream"
+                }
+            })
+            -- Se chegou aqui sem erro e sem retornar corpo (streaming), ou retornou corpo completo:
+            if res and (res.Body or res.body) and #(res.Body or res.body) > 0 then
+                -- Executor NÃO fez streaming real — recebeu tudo de uma vez.
+                -- Isso significa que SSE provavelmente não entrega em tempo real.
+                -- Vamos processar o que veio e desligar SSE (fallback polling).
+                local body = res.Body or res.body
+                local buffer = ""
+                local events
+                events, buffer = ParseSSEChunk(body, buffer)
+                for _, ev in ipairs(events) do
+                    local dataLine = ev:match("^data:%s*(.+)$")
+                    if dataLine then HandleSSEMessage(dataLine) end
+                end
+            end
+            -- Se retornar nil/sem corpo, provavelmente streaming contínuo; mantém sseActive
+        end)
+        if not ok then
+            -- Erro → fallback
+            warn("[SSE] falhou: " .. tostring(err))
+        end
+        sseActive = false -- se saiu do request, SSE não está mais ativo
+    end)
+
+    -- Watchdog: se em 8s não veio nenhum evento, considera que SSE não funciona
+    task.delay(8, function()
+        if sseActive and (os.clock() - sseLastEventTime) > 7 then
+            sseActive = false
+        end
+    end)
+
+    return true
+end
+
+-- Polling (fallback adaptativo)
 local function PollAbly()
-    local url = "https://rest.ably.io/channels/" .. ABLY_CHANNEL .. "/messages?limit=50&rewind=10&clientId=" .. CLIENT_ID
+    local url = "https://rest.ably.io/channels/" .. ABLY_CHANNEL ..
+                "/messages?limit=50&clientId=" .. CLIENT_ID
+    if lastMessageTimestamp > 0 then
+        url = url .. "&since=" .. tostring(lastMessageTimestamp)
+    end
     local ok, res = AblyGet(url)
     if not ok or not res then return end
     local body = res.Body or res.body or ""
@@ -545,6 +702,7 @@ local function PollAbly()
     for _, item in ipairs(messages) do
         if item.id and not processedIds[item.id] then
             processedIds[item.id] = true
+            if item.timestamp then lastMessageTimestamp = math.max(lastMessageTimestamp, item.timestamp) end
             local d = item.data
             if type(d) == "string" then
                 local ok2, dec = pcall(function() return HttpService:JSONDecode(d) end)
@@ -559,38 +717,46 @@ local function PollAbly()
     end
 end
 
-local running = true
-
-local function SendMessage()
-    if string.match(ChatInput.Text, "%S") then
-        if string.lower(ChatInput.Text) == "/clear" then
-            for _, child in ipairs(MessagesArea:GetChildren()) do
-                if child:IsA("TextLabel") then child:Destroy() end
-            end
-            ChatInput.Text = ""
-            return
-        end
-
-        local messageToSend = NormalizeStandaloneSeconds(ChatInput.Text)
-        local payload = {
-            username = LocalPlayer.Name,
-            nickname = LocalPlayer.DisplayName,
-            message = messageToSend,
-            serverId = CURRENT_SERVER_ID,
-            target = currentPrivateTarget
-        }
-        SendChatPayload(payload)
-        AppendMessage(LocalPlayer.Name, LocalPlayer.DisplayName, messageToSend, true, currentPrivateTarget ~= nil)
-        ShowBubble(LocalPlayer.Name, messageToSend)
-        ChatInput.Text = ""
+local function GetPollInterval()
+    local now = os.clock()
+    local idle = now - lastActivityTime
+    local sinceMsg = now - lastReceivedMsgTime
+    if not MainPanel.Visible and sinceMsg > 30 then
+        if idle > 60 then return 30 end
+        return 10
     end
+    return 3
 end
 
-ChatInput.FocusLost:Connect(function(enter)
-    if enter then SendMessage() end
-end)
+local function SendMessage()
+    if not string.match(ChatInput.Text, "%S") then return end
+    if string.lower(ChatInput.Text) == "/clear" then
+        for _, child in ipairs(MessagesArea:GetChildren()) do
+            if child:IsA("TextLabel") then child:Destroy() end
+        end
+        ChatInput.Text = ""
+        return
+    end
+    if not CanSend() then ChatInput.Text = ""; return end
 
--- ====== CONFIG PANEL (mantido) ======
+    local messageToSend = NormalizeStandaloneSeconds(ChatInput.Text)
+    local payload = {
+        username = LocalPlayer.Name,
+        nickname = LocalPlayer.DisplayName,
+        message = messageToSend,
+        serverId = CURRENT_SERVER_ID,
+        target = currentPrivateTarget
+    }
+    StartSendCooldown()
+    SendChatPayload(payload)
+    AppendMessage(LocalPlayer.Name, LocalPlayer.DisplayName, messageToSend, true, currentPrivateTarget ~= nil)
+    ShowBubble(LocalPlayer.Name, messageToSend)
+    ChatInput.Text = ""
+end
+
+ChatInput.FocusLost:Connect(function(enter) if enter then SendMessage() end end)
+
+-- ====== CONFIG PANEL ======
 local ConfigPanel = Instance.new("Frame")
 ConfigPanel.Name = "ConfigPanel"
 ConfigPanel.Size = UDim2.new(1, -36, 1, -110)
@@ -837,10 +1003,22 @@ ConfigButton.MouseButton1Click:Connect(function()
     ConfigPanel.Visible = not ConfigPanel.Visible
 end)
 
--- Loop de polling da Ably
+-- ====== LOOP PRINCIPAL: tenta SSE, fallback para Adaptive Polling ======
 task.spawn(function()
+    -- Tenta iniciar SSE
+    TryStartSSE()
+    task.wait(3)
+
+    -- Enquanto SSE estiver ativo, NÃO faz polling (0 req!)
+    -- Se SSE cair (sseActive=false), volta ao polling adaptativo.
     while running do
-        PollAbly()
-        task.wait(1)
+        if not sseActive then
+            local interval = GetPollInterval()
+            PollAbly()
+            task.wait(interval)
+        else
+            -- SSE ativo: só espera, sem gastar requisição
+            task.wait(1)
+        end
     end
 end)
