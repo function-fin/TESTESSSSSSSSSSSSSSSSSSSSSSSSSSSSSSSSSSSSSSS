@@ -1,3 +1,328 @@
+-- | Assembly automation tool | SPWN PROJECT BETA PROP - UI Atualizada |
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+
+local FONTE_PROJETO = Enum.Font.Arcade
+
+-- Variável interna para armazenar o código pronto e protegido
+local scriptExecucaoPronto = nil
+
+-- Função Auxiliar para Criação de Elementos
+local function Create(className, parent, properties, cornerRadius, strokeProps)
+    local obj = Instance.new(className)
+    for k, v in pairs(properties) do obj[k] = v end
+    if cornerRadius then
+        local corner = Instance.new("UICorner")
+        corner.CornerRadius = UDim.new(0, cornerRadius)
+        corner.Parent = obj
+    end
+    if strokeProps then
+        local stroke = Instance.new("UIStroke")
+        for k, v in pairs(strokeProps) do stroke[k] = v end
+        stroke.Parent = obj
+    end
+    if parent then obj.Parent = parent end
+    return obj
+end
+
+-- Sistema de Arrasto Robusto
+local function MakeDraggable(guiObj)
+    local dragging = false
+    local dragInput = nil
+    local dragStart = nil
+    local startPos = nil
+
+    guiObj.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPos = guiObj.Position
+
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    dragging = false
+                end
+            end)
+        end
+    end)
+
+    guiObj.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+            dragInput = input
+        end
+    end)
+
+    UserInputService.InputChanged:Connect(function(input)
+        if input == dragInput and dragging then
+            local delta = input.Position - dragStart
+            guiObj.Position = UDim2.new(
+                startPos.X.Scale,
+                startPos.X.Offset + delta.X,
+                startPos.Y.Scale,
+                startPos.Y.Offset + delta.Y
+            )
+        end
+    end)
+end
+
+-- ScreenGui Principal
+local ScreenGui = Create("ScreenGui", LocalPlayer:WaitForChild("PlayerGui"), {
+    Name = "MontadorStructures_UI",
+    ResetOnSpawn = false,
+    ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+})
+
+-- [SPWN] Atributos de identificação persistente
+ScreenGui:SetAttribute("SPWN_ManagedScriptID", "MontadorScript")
+ScreenGui:SetAttribute("SPWN_ManagedScriptName", "Assembly Automation Tool")
+ScreenGui:SetAttribute("SPWN_ManagedScriptCategory", "Assembly Automation Tool")
+
+-- [FIX UISCALE] Aumenta a UI no PC (1.9x) e mantém padrão no mobile (1.0x)
+local UiScale = Instance.new("UIScale", ScreenGui)
+UiScale.Name = "SPWN_UIScale"
+
+local function UpdateUIScale()
+    if not UserInputService.TouchEnabled then
+        UiScale.Scale = 1.9
+    else
+        UiScale.Scale = 1.0
+    end
+end
+
+UpdateUIScale()
+UserInputService.LastInputTypeChanged:Connect(UpdateUIScale)
+
+-- [SPWN] Botão flutuante
+local ToggleButton = Create("ImageButton", ScreenGui, {
+    Name = "OpenToggleButton",
+    Size = UDim2.new(0, 68, 0, 68),
+    Position = UDim2.new(0.04, 0, 0.2, 0),
+    BackgroundTransparency = 1,
+    Image = "rbxassetid://140571702991860"
+})
+
+MakeDraggable(ToggleButton)
+
+-- Frame Principal
+local MainFrame = Create("Frame", ScreenGui, {
+    Name = "MainFrame",
+    Size = UDim2.new(0, 500, 0, 330),
+    Position = UDim2.new(0.5, -250, 0.5, -165),
+    BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+    Active = true,
+    Visible = true
+}, 0, { Color = Color3.fromRGB(255, 255, 255), Thickness = 1.5 })
+
+MakeDraggable(MainFrame)
+
+Create("ImageLabel", MainFrame, {
+    Name = "HeaderIconSol",
+    Size = UDim2.new(0, 22, 0, 22),
+    Position = UDim2.new(0, 12, 0, 11),
+    BackgroundTransparency = 1,
+    Image = "rbxassetid://107617915493772"
+})
+
+Create("TextLabel", MainFrame, {
+    Name = "HeaderTitle",
+    Size = UDim2.new(0, 380, 0, 24),
+    Position = UDim2.new(0, 40, 0, 10),
+    BackgroundTransparency = 1,
+    Text = "Assembly automation tool | SPWN PROJECT BETA PROP",
+    TextColor3 = Color3.fromRGB(255, 255, 255),
+    Font = FONTE_PROJETO,
+    TextSize = 10,
+    TextXAlignment = Enum.TextXAlignment.Left
+})
+
+local NotebookButton = Create("ImageButton", MainFrame, {
+    Name = "NotebookButton",
+    Size = UDim2.new(0, 24, 0, 24),
+    Position = UDim2.new(1, -66, 0, 10),
+    BackgroundTransparency = 1,
+    Image = "rbxassetid://76204370315940"
+})
+
+NotebookButton.MouseButton1Click:Connect(function()
+    task.spawn(function()
+        local url = "https://raw.githubusercontent.com/YuMAID369/Bloco-de-Notas-SpawnCUB/refs/heads/main/Notebook%20Notes"
+        local success, scriptContent = pcall(function()
+            return game:HttpGet(url)
+        end)
+        if success and scriptContent then
+            local func, err = loadstring(scriptContent)
+            if func then
+                pcall(func)
+                print("[MONTADOR]: Script do Bloco de Notas carregado com sucesso!")
+            else
+                warn("[MONTADOR - ERRO DE SINTAXE]: " .. tostring(err))
+            end
+        else
+            warn("[MONTADOR - ERRO DE DOWNLOAD]: Não foi possível baixar o script do Bloco de Notas.")
+        end
+    end)
+end)
+
+local CloseButton = Create("ImageButton", MainFrame, {
+    Name = "CloseButton",
+    Size = UDim2.new(0, 22, 0, 22),
+    Position = UDim2.new(1, -32, 0, 11),
+    BackgroundTransparency = 1,
+    Image = "rbxassetid://98235327129327"
+})
+
+CloseButton.MouseButton1Click:Connect(function()
+    ScreenGui:Destroy()
+end)
+
+Create("Frame", MainFrame, {
+    Size = UDim2.new(1, -16, 0, 1),
+    Position = UDim2.new(0, 8, 0, 40),
+    BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+    BorderSizePixel = 0
+})
+
+local PanelContainer = Create("ScrollingFrame", MainFrame, {
+    Name = "PanelContainer",
+    Size = UDim2.new(1, -20, 0, 200),
+    Position = UDim2.new(0, 10, 0, 46),
+    BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+    BorderSizePixel = 0,
+    CanvasSize = UDim2.new(0, 0, 0, 0),
+    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+    ScrollBarThickness = 4,
+    ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255),
+    ClipsDescendants = true
+})
+
+Create("ImageLabel", PanelContainer, {
+    Name = "MachineBg",
+    Size = UDim2.new(0.95, 0, 0.95, 0),
+    Position = UDim2.new(0.025, 0, 0.025, 0),
+    BackgroundTransparency = 1,
+    Image = "rbxassetid://108762647323850",
+    ImageTransparency = 0.82,
+    ScaleType = Enum.ScaleType.Fit
+})
+
+local CodeInputBox = Create("TextBox", PanelContainer, {
+    Name = "CodeInputBox",
+    Size = UDim2.new(1, -12, 1, -12),
+    Position = UDim2.new(0, 6, 0, 6),
+    BackgroundTransparency = 1,
+    Text = "",
+    PlaceholderText = "-- Cole As Informações Coletadas Do DATA BASE COLLECTOR PROP",
+    PlaceholderColor3 = Color3.fromRGB(180, 180, 180),
+    TextColor3 = Color3.fromRGB(255, 255, 255),
+    Font = FONTE_PROJETO,
+    TextSize = 11,
+    TextWrapped = true,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    TextYAlignment = Enum.TextYAlignment.Top,
+    ClearTextOnFocus = false,
+    MultiLine = true,
+    AutomaticSize = Enum.AutomaticSize.Y,
+    ZIndex = 2
+})
+
+Create("Frame", MainFrame, {
+    Size = UDim2.new(1, -16, 0, 1),
+    Position = UDim2.new(0, 8, 0, 252),
+    BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+    BorderSizePixel = 0
+})
+
+local ButtonContainer = Create("Frame", MainFrame, {
+    Name = "ButtonContainer",
+    Size = UDim2.new(1, -20, 0, 60),
+    Position = UDim2.new(0, 10, 0, 258),
+    BackgroundTransparency = 1
+})
+
+local BoxTransform = Create("Frame", ButtonContainer, {
+    Name = "BoxTransform",
+    Size = UDim2.new(0.44, -4, 0, 40),
+    Position = UDim2.new(0, 0, 0, 8),
+    BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+}, 0, { Color = Color3.fromRGB(255, 255, 255), Thickness = 1.5 })
+
+local BtnTransform = Create("TextButton", BoxTransform, {
+    Name = "BtnTransform",
+    Size = UDim2.new(1, 0, 1, 0),
+    BackgroundTransparency = 1,
+    Text = "Transformar em Execução",
+    TextColor3 = Color3.fromRGB(255, 255, 255),
+    Font = FONTE_PROJETO,
+    TextSize = 11,
+    TextXAlignment = Enum.TextXAlignment.Center,
+    ZIndex = 2
+})
+
+local BoxClear = Create("Frame", ButtonContainer, {
+    Name = "BoxClear",
+    Size = UDim2.new(0.28, -4, 0, 40),
+    Position = UDim2.new(0.44, 4, 0, 8),
+    BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+}, 0, { Color = Color3.fromRGB(255, 255, 255), Thickness = 1.5 })
+
+local BtnClear = Create("TextButton", BoxClear, {
+    Name = "BtnClear",
+    Size = UDim2.new(1, 0, 1, 0),
+    BackgroundTransparency = 1,
+    Text = "LIMPAR INF",
+    TextColor3 = Color3.fromRGB(255, 255, 255),
+    Font = FONTE_PROJETO,
+    TextSize = 11,
+    TextXAlignment = Enum.TextXAlignment.Center,
+    ZIndex = 2
+})
+
+BtnClear.MouseButton1Click:Connect(function()
+    CodeInputBox.Text = ""
+    CodeInputBox.TextSize = 11
+    CodeInputBox.TextXAlignment = Enum.TextXAlignment.Left
+    CodeInputBox.TextYAlignment = Enum.TextYAlignment.Top
+    CodeInputBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+    scriptExecucaoPronto = nil
+end)
+
+local BoxExect = Create("Frame", ButtonContainer, {
+    Name = "BoxExect",
+    Size = UDim2.new(0.28, -4, 0, 40),
+    Position = UDim2.new(0.72, 4, 0, 8),
+    BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+}, 0, { Color = Color3.fromRGB(255, 255, 255), Thickness = 1.5 })
+
+local BtnExect = Create("TextButton", BoxExect, {
+    Name = "BtnExect",
+    Size = UDim2.new(1, 0, 1, 0),
+    BackgroundTransparency = 1,
+    Text = "EXECUTAR",
+    TextColor3 = Color3.fromRGB(255, 255, 255),
+    Font = FONTE_PROJETO,
+    TextSize = 11,
+    TextXAlignment = Enum.TextXAlignment.Center,
+    ZIndex = 2
+})
+
+--------------------------------------------------------------------------------
+-- LÓGICA DE VALIDAÇÃO E GERAÇÃO DE SCRIPT COMPLETO
+--------------------------------------------------------------------------------
+
+local function EhLayoutValido(texto)
+    if not texto or texto:gsub("%s+", "") == "" then
+        return false
+    end
+    local temNomeTabela = texto:find("EstrelaLayout")
+    local temCFrame = texto:find("CFrameToPlayer") or texto:find("CFrame%.new")
+    local temPropId = texto:find("PropId")
+    return temNomeTabela or (temCFrame and temPropId)
+end
+
+local function GerarScriptExecucaoCompleto(layoutText)
+    local templateScript = [=[
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -6,186 +331,102 @@ local TweenService = game:GetService("TweenService")
 local LocalPlayer = Players.LocalPlayer
 
 local FONTE_PROJETO = Enum.Font.Arcade
+local ID_POSITIVO = "rbxassetid://79925622669536"
 
-local ID_PLAY = "rbxassetid://105836478027818"
-local ID_PAUSE = "rbxassetid://74204911809504"
+--------------------------------------------------------------------------------
+-- LAYOUT COMPLETO
+--------------------------------------------------------------------------------
+%s
 
+--------------------------------------------------------------------------------
+-- VARIÁVEIS DE CONTROLE
+--------------------------------------------------------------------------------
 local roboAtivo = false
-local roboPausado = false
+local seguiAtivo = false
 local loopThread = nil
-local limitePecasAtivas = 0
-local frozenPositions = {}
-local previewStarted = {}
+local baseMontagemCF = nil
+local currentSmoothCF = nil
+local previewStarted = {} -- [prop] = true
 
-local DISTANCIA_ATRAS = 20
-local ALTURA_OFF = 55
-local SEND_INTERVAL = 1 / 45
-local lastSend = 0
-local TEMPO_MONTAGEM_POR_PECA = 0.5
+local rotX = 0
+local rotY = 0
+local rotZ = 0
 
--- ============================================================
--- LAYOUT ESTRELA (16 props)
--- ============================================================
-
-local EstrelaLayout = {
-    [1]  = { PropId = "Wall",          Categoria = "Building", CFrameToPlayer = CFrame.new(0.482, 0.986, 9.464, -1.0000, -0.0000, 0.0050, -0.0000, 1.0000, 0.0000, -0.0050, 0.0000, -1.0000), Color = Color3.fromRGB(193, 255, 193) },
-    [2]  = { PropId = "Block2",        Categoria = "Building", CFrameToPlayer = CFrame.new(-8.169, 4.439, 10.886, -0.7514, -0.1560, -0.6411, 0.6328, 0.1050, -0.7672, 0.1870, -0.9822, 0.0198), Color = Color3.fromRGB(193, 255, 193) },
-    [3]  = { PropId = "FenceBarsGrey", Categoria = "Building", CFrameToPlayer = CFrame.new(-11.278, 7.450, 8.703, 0.7733, 0.0497, -0.6321, -0.6072, -0.2287, -0.7609, -0.1824, 0.9722, -0.1467), Color = Color3.fromRGB(99, 95, 98) },
-    [4]  = { PropId = "Block2",        Categoria = "Building", CFrameToPlayer = CFrame.new(-16.509, 10.599, 11.045, 0.7295, 0.6782, -0.0888, -0.5338, 0.6458, 0.5459, 0.4276, -0.3508, 0.8331), Color = Color3.fromRGB(193, 255, 193) },
-    [5]  = { PropId = "Block2",        Categoria = "Building", CFrameToPlayer = CFrame.new(4.276, 29.524, 9.607, -0.0739, -0.9916, 0.1066, -0.9125, 0.0241, -0.4083, 0.4023, -0.1275, -0.9066), Color = Color3.fromRGB(193, 255, 193) },
-    [6]  = { PropId = "Block2",        Categoria = "Building", CFrameToPlayer = CFrame.new(-5.418, 19.246, 11.321, 0.1140, -0.1134, 0.9870, -0.9797, 0.1520, 0.1306, -0.1648, -0.9819, -0.0938), Color = Color3.fromRGB(193, 255, 193) },
-    [7]  = { PropId = "Block2",        Categoria = "Building", CFrameToPlayer = CFrame.new(-1.669, 19.246, 11.204, -0.0838, -0.1135, 0.9900, -0.9862, 0.1520, -0.0660, -0.1430, -0.9819, -0.1246), Color = Color3.fromRGB(193, 255, 193) },
-    [8]  = { PropId = "Block2",        Categoria = "Building", CFrameToPlayer = CFrame.new(1.917, 19.246, 11.458, -0.0502, -0.1135, 0.9923, -0.9878, 0.1520, -0.0326, -0.1471, -0.9818, -0.1197), Color = Color3.fromRGB(193, 255, 193) },
-    [9]  = { PropId = "FenceBarsGrey", Categoria = "Building", CFrameToPlayer = CFrame.new(-5.978, 22.679, 12.751, 0.0436, 0.1538, -0.9871, 0.9933, -0.1128, 0.0263, -0.1073, -0.9816, -0.1577), Color = Color3.fromRGB(99, 95, 98) },
-    [10] = { PropId = "FenceBarsGrey", Categoria = "Building", CFrameToPlayer = CFrame.new(6.627, 22.679, 12.448, 0.0672, -0.1898, -0.9795, 0.9934, -0.0785, 0.0833, -0.0927, -0.9787, 0.1833), Color = Color3.fromRGB(99, 95, 98) },
-    [11] = { PropId = "FenceBarsGrey", Categoria = "Building", CFrameToPlayer = CFrame.new(2.318, 22.679, 12.596, 0.0672, -0.1898, -0.9795, 0.9934, -0.0785, 0.0833, -0.0927, -0.9787, 0.1833), Color = Color3.fromRGB(99, 95, 98) },
-    [12] = { PropId = "FenceBarsGrey", Categoria = "Building", CFrameToPlayer = CFrame.new(-1.016, 22.679, 12.571, 0.0672, -0.1898, -0.9795, 0.9934, -0.0785, 0.0833, -0.0927, -0.9787, 0.1833), Color = Color3.fromRGB(99, 95, 98) },
-    [13] = { PropId = "Block2",        Categoria = "Building", CFrameToPlayer = CFrame.new(6.033, 19.246, 11.431, -0.0724, -0.1134, 0.9909, -0.9869, 0.1519, -0.0548, -0.1443, -0.9819, -0.1230), Color = Color3.fromRGB(193, 255, 193) },
-    [14] = { PropId = "Block2",        Categoria = "Building", CFrameToPlayer = CFrame.new(-4.299, 29.524, 10.898, -0.0836, -0.9916, 0.0992, -0.8702, 0.0241, -0.4922, 0.4856, -0.1275, -0.8648), Color = Color3.fromRGB(193, 255, 193) },
-    [15] = { PropId = "Block2",        Categoria = "Building", CFrameToPlayer = CFrame.new(0.813, 29.524, 9.275, -0.0739, -0.9916, 0.1066, -0.9125, 0.0241, -0.4083, 0.4023, -0.1275, -0.9066), Color = Color3.fromRGB(193, 255, 193) },
-    [16] = { PropId = "Block2",        Categoria = "Building", CFrameToPlayer = CFrame.new(8.093, 29.524, 9.582, -0.0739, -0.9916, 0.1066, -0.9125, 0.0241, -0.4083, 0.4023, -0.1275, -0.9066), Color = Color3.fromRGB(193, 255, 193) },
-}
-
-local TOTAL_PROPS = #EstrelaLayout
-
--- ============================================================
--- WARNs de diagnóstico
--- ============================================================
-
-local function logDiag(tag, msg)
-    warn(string.format("[DIAG %s] %s", tag, msg))
+local TEMPO_SPAWN_PROP = 0.30
+local TOTAL_PROPS = 0
+do
+    for _ in pairs(EstrelaLayout) do TOTAL_PROPS = TOTAL_PROPS + 1 end
 end
 
--- ============================================================
--- Utilitários
--- ============================================================
-
-local function cframeToString(cf)
-    local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = cf:GetComponents()
-    return string.format(
-        "%.9f, %.9f, %.9f, %.9f, %.9f, %.9f, %.9f, %.9f, %.9f, %.9f, %.9f, %.9f",
-        x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22
-    )
-end
-
-local function ensurePreview(prop)
-    if previewStarted[prop] then return end
+--------------------------------------------------------------------------------
+-- NOVA LÓGICA DE PREVIEW/MOVIMENTO (BeginPreview -> PivotTo -> EndPreview)
+--------------------------------------------------------------------------------
+local function getPropEditableRemote()
     local remotes = ReplicatedStorage:FindFirstChild("Remotes")
-    local req = remotes and remotes:FindFirstChild("PropEditable_Request")
-    if not req then
-        logDiag("PREVIEW", "PropEditable_Request NAO encontrado em ReplicatedStorage.Remotes")
-        return
-    end
-    local ok, err = pcall(function() req:InvokeServer("BeginPreview", prop) end)
-    if not ok then
-        logDiag("PREVIEW", "BeginPreview FALHOU: " .. tostring(err) .. " | prop=" .. (prop and prop:GetFullName() or "nil"))
-    end
-    previewStarted[prop] = true
+    return remotes and remotes:FindFirstChild("PropEditable_Request")
 end
 
-local function sendPropCFrame(prop, remote, targetCF)
-    local remotes = ReplicatedStorage:FindFirstChild("Remotes")
-    local req = remotes and remotes:FindFirstChild("PropEditable_Request")
+local function beginPreview(prop)
+    local req = getPropEditableRemote()
+    if not req then return false end
+    local ok = pcall(function() req:InvokeServer("BeginPreview", prop) end)
+    return ok
+end
 
-    if req then
-        ensurePreview(prop)
-        local cfStr = cframeToString(targetCF)
-        local ok, err = pcall(function()
-            req:InvokeServer("SetCurrentCFrame", prop, cfStr)
-        end)
-        if not ok then
-            logDiag("SEND", "PropEditable_Request FALHOU: " .. tostring(err) .. " | prop=" .. (prop and prop:GetFullName() or "nil"))
-        end
-    elseif remote then
-        local ok, err = pcall(function() remote:InvokeServer(targetCF) end)
-        if not ok then
-            logDiag("SEND", "remote antigo FALHOU: " .. tostring(err))
-        end
-    else
-        logDiag("SEND", "Sem remote e sem PropEditable_Request | prop=" .. (prop and prop:GetFullName() or "nil"))
+local function endPreview(prop)
+    local req = getPropEditableRemote()
+    if not req then return false end
+    local ok = pcall(function() req:InvokeServer("EndPreview", prop) end)
+    return ok
+end
+
+local function movePropLocal(prop, targetCF)
+    if not prop then return end
+    local ok = pcall(function() prop:PivotTo(targetCF) end)
+    if not ok and prop.PrimaryPart then
+        pcall(function() prop:SetPrimaryPartCFrame(targetCF) end)
     end
 end
 
--- ============================================================
--- Coleta de props (com WARNs detalhados)
--- ============================================================
-
+--------------------------------------------------------------------------------
+-- COLETA DE PROPS (Model com PrimaryPart + nome do jogador)
+--------------------------------------------------------------------------------
 local function getOrganizedProps()
     local rawProps = {}
-    local hasWorkspaceCom = workspace:FindFirstChild("WorkspaceCom") ~= nil
-    local searchRoot = hasWorkspaceCom and workspace.WorkspaceCom or workspace
-
-    logDiag("COLETA", string.format("WorkspaceCom existe? %s | buscando em: %s",
-        tostring(hasWorkspaceCom), searchRoot:GetFullName()))
-
-    -- Contadores para diagnóstico
-    local countNomePlayer = 0
-    local countComRemote = 0
-    local countModelComPrimary = 0
+    local workspaceCom = workspace:FindFirstChild("WorkspaceCom")
+    local searchRoot = workspaceCom or workspace
 
     for _, obj in ipairs(searchRoot:GetDescendants()) do
-        if obj:IsA("Model") or obj:IsA("Folder") or obj:IsA("BasePart") then
-            if obj.Name:find(LocalPlayer.Name, 1, true) then
-                countNomePlayer = countNomePlayer + 1
-                local hasRemote = obj:FindFirstChild("SetCurrentCFrame") ~= nil
-                local isPropModel = obj:IsA("Model") and obj.PrimaryPart ~= nil
-                if hasRemote then countComRemote = countComRemote + 1 end
-                if isPropModel then countModelComPrimary = countModelComPrimary + 1 end
-
-                if hasRemote or isPropModel then
-                    table.insert(rawProps, obj)
-                end
-            end
+        if obj:IsA("Model") and obj.PrimaryPart and obj.Name:find(LocalPlayer.Name, 1, true) then
+            table.insert(rawProps, obj)
         end
     end
 
-    logDiag("COLETA", string.format(
-        "Em %s: nomePlayer=%d | comRemote=%d | ModelComPrimary=%d | aceitos=%d",
-        searchRoot:GetFullName(), countNomePlayer, countComRemote, countModelComPrimary, #rawProps
-    ))
-
-    -- Fallback: busca em workspace inteiro se não achou em WorkspaceCom
-    if #rawProps < TOTAL_PROPS and hasWorkspaceCom then
-        logDiag("COLETA", "Poucos props em WorkspaceCom, tentando workspace inteiro...")
+    if #rawProps < TOTAL_PROPS and workspaceCom then
         for _, obj in ipairs(workspace:GetDescendants()) do
-            if (obj:IsA("Model") or obj:IsA("Folder") or obj:IsA("BasePart"))
-               and obj.Name:find(LocalPlayer.Name, 1, true) then
-                local hasRemote = obj:FindFirstChild("SetCurrentCFrame") ~= nil
-                local isPropModel = obj:IsA("Model") and obj.PrimaryPart ~= nil
-                if hasRemote or isPropModel then
-                    table.insert(rawProps, obj)
-                end
+            if obj:IsA("Model") and obj.PrimaryPart and obj.Name:find(LocalPlayer.Name, 1, true) then
+                table.insert(rawProps, obj)
             end
         end
-        logDiag("COLETA", string.format("Apos fallback workspace: %d props", #rawProps))
-    end
-
-    if #rawProps < TOTAL_PROPS then
-        logDiag("COLETA", string.format("INSUFICIENTE: %d/%d props", #rawProps, TOTAL_PROPS))
-        return nil
     end
 
     table.sort(rawProps, function(a, b)
         return a:GetDebugId() < b:GetDebugId()
     end)
 
-    local organized = {}
-    for i = 1, TOTAL_PROPS do
-        organized[i] = {
-            prop = rawProps[i],
-            remote = rawProps[i]:FindFirstChild("SetCurrentCFrame")
-        }
-    end
-
-    logDiag("COLETA", "Organizado com sucesso. Primeiro prop: " .. rawProps[1]:GetFullName())
-    return organized
+    return rawProps
 end
 
 local function stopRobot()
+    -- Finaliza preview de todos os props antes de parar
+    for prop, _ in pairs(previewStarted) do
+        pcall(function() endPreview(prop) end)
+    end
+
     roboAtivo = false
-    roboPausado = false
-    limitePecasAtivas = 0
-    frozenPositions = {}
+    seguiAtivo = false
+    baseMontagemCF = nil
+    currentSmoothCF = nil
     previewStarted = {}
     if loopThread then
         loopThread:Disconnect()
@@ -193,9 +434,73 @@ local function stopRobot()
     end
 end
 
--- ============================================================
--- UI
--- ============================================================
+local function SetActivePropType(propName, category)
+    category = category or "Building"
+    local remotesFolder = ReplicatedStorage:WaitForChild("Remotes", 5)
+    local reFolder = ReplicatedStorage:WaitForChild("RE", 5)
+
+    if remotesFolder and remotesFolder:FindFirstChild("TelemetryClientInteraction") then
+        pcall(function()
+            remotesFolder.TelemetryClientInteraction:FireServer("filterClick", {["name"] = category, ["itemType"] = "Props"})
+            task.wait(0.02)
+            remotesFolder.TelemetryClientInteraction:FireServer("filterClick", {["name"] = propName, ["itemType"] = "Props"})
+        end)
+    end
+
+    if reFolder and reFolder:FindFirstChild("1Clea1rTool1s") then
+        pcall(function()
+            reFolder["1Clea1rTool1s"]:FireServer("RequestingPropName", propName, category)
+        end)
+    end
+
+    task.wait(0.03)
+end
+
+local function EnsurePropMakerTool()
+    local character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+    local backpack = LocalPlayer:WaitForChild("Backpack")
+
+    local tool = character:FindFirstChild("PropMaker") or backpack:FindFirstChild("PropMaker")
+    if not tool then
+        pcall(function()
+            ReplicatedStorage:WaitForChild("RE"):WaitForChild("1Too1l"):InvokeServer("PickingTools", "PropMaker")
+        end)
+        task.wait(0.15)
+        tool = character:FindFirstChild("PropMaker") or backpack:FindFirstChild("PropMaker")
+    end
+
+    if tool and tool.Parent ~= character then
+        tool.Parent = character
+        task.wait(0.1)
+    end
+
+    return tool and tool:WaitForChild("Tool_PropMake", 4)
+end
+
+local function AplicarCorProp(propModel, color3Value)
+    if not propModel then return end
+    local colorString = string.format("%f, %f, %f", color3Value.R, color3Value.G, color3Value.B)
+    local reFolder = ReplicatedStorage:FindFirstChild("RE")
+
+    local changeColorRF = propModel:FindFirstChild("ChangePropColor") or propModel:FindFirstChild("SetPropColor")
+    if changeColorRF and changeColorRF:IsA("RemoteFunction") then
+        pcall(function() changeColorRF:InvokeServer(colorString) end)
+        pcall(function() changeColorRF:InvokeServer(color3Value) end)
+    end
+
+    if reFolder then
+        local editRemote = reFolder:FindFirstChild("PickerEditProp") or reFolder:FindFirstChild("1Edit1Prop")
+        if editRemote then
+            if editRemote:IsA("RemoteFunction") then
+                pcall(function() editRemote:InvokeServer(propModel, "Color", color3Value) end)
+                pcall(function() editRemote:InvokeServer(propModel, "Color", colorString) end)
+            elseif editRemote:IsA("RemoteEvent") then
+                pcall(function() editRemote:FireServer(propModel, "Color", color3Value) end)
+                pcall(function() editRemote:FireServer(propModel, "Color", colorString) end)
+            end
+        end
+    end
+end
 
 local function Create(className, parent, properties, corner, stroke)
     local obj = Instance.new(className)
@@ -209,52 +514,75 @@ local function Create(className, parent, properties, corner, stroke)
     return obj
 end
 
-local ScreenGui = Create("ScreenGui", LocalPlayer:WaitForChild("PlayerGui"), {
-    Name = "PropSpawner_RobotUI", ResetOnSpawn = false,
-    ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-})
+--------------------------------------------------------------------------------
+-- INTERFACE GRÁFICA DO PAINEL EXECUTÁVEL
+--------------------------------------------------------------------------------
+local ScreenGui = Create("ScreenGui", LocalPlayer:WaitForChild("PlayerGui"), { Name = "PropSpawner_CustomUI", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling })
 
 local MainFrame = Create("Frame", ScreenGui, {
-    Name = "MainFrame", Size = UDim2.new(0, 240, 0, 48),
-    Position = UDim2.new(0.5, -120, 0.35, 0),
-    BackgroundColor3 = Color3.fromRGB(0, 0, 0), BorderSizePixel = 0,
-    ClipsDescendants = true, Active = true
-}, 0, { Color = Color3.fromRGB(255, 255, 255), Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+    Name = "MainFrame",
+    Size = UDim2.new(0, 260, 0, 42),
+    Position = UDim2.new(0.5, -130, 0.3, 0),
+    BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+    BorderSizePixel = 0,
+    ClipsDescendants = true,
+    Active = true
+}, 0, { Color = Color3.fromRGB(255, 255, 255), Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
 
 local HeaderFrame = Create("Frame", MainFrame, {
-    Name = "HeaderFrame", Size = UDim2.new(1, -45, 0, 48),
-    Position = UDim2.new(0, 0, 0, 0), BackgroundTransparency = 1, Active = true
+    Name = "HeaderFrame",
+    Size = UDim2.new(1, 0, 0, 42),
+    Position = UDim2.new(0, 0, 0, 0),
+    BackgroundTransparency = 1,
+    Active = true
 })
 
 Create("ImageLabel", HeaderFrame, {
-    Size = UDim2.new(0, 30, 0, 30), Position = UDim2.new(0, 8, 0, 9),
-    BackgroundTransparency = 1, Image = "rbxassetid://107617915493772",
-    ImageColor3 = Color3.fromRGB(255, 255, 255), Active = false
-})
-
-Create("Frame", HeaderFrame, {
-    Size = UDim2.new(0, 2, 0, 30), Position = UDim2.new(0, 44, 0, 9),
-    BackgroundColor3 = Color3.fromRGB(255, 255, 255), BorderSizePixel = 0, Active = false
+    Size = UDim2.new(0, 26, 0, 26),
+    Position = UDim2.new(0, 8, 0, 8),
+    BackgroundTransparency = 1,
+    Image = "rbxassetid://107617915493772",
+    ImageColor3 = Color3.fromRGB(255, 255, 255)
 })
 
 Create("TextLabel", HeaderFrame, {
-    Size = UDim2.new(1, -52, 0, 20), Position = UDim2.new(0, 52, 0, 6),
-    BackgroundTransparency = 1, Text = "Invoker Structure",
-    TextColor3 = Color3.fromRGB(255, 255, 255), Font = FONTE_PROJETO,
-    TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, Active = false
+    Size = UDim2.new(1, -80, 0, 16),
+    Position = UDim2.new(0, 40, 0, 5),
+    BackgroundTransparency = 1,
+    Text = "My Infrastructure |",
+    TextColor3 = Color3.fromRGB(255, 255, 255),
+    Font = FONTE_PROJETO,
+    TextSize = 13,
+    TextXAlignment = Enum.TextXAlignment.Center
 })
 
 Create("TextLabel", HeaderFrame, {
-    Size = UDim2.new(1, -52, 0, 16), Position = UDim2.new(0, 52, 0, 24),
-    BackgroundTransparency = 1, Text = "Prop | SPWN",
-    TextColor3 = Color3.fromRGB(255, 255, 255), Font = FONTE_PROJETO,
-    TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, Active = false
+    Size = UDim2.new(1, -80, 0, 16),
+    Position = UDim2.new(0, 40, 0, 20),
+    BackgroundTransparency = 1,
+    Text = "SPAWN",
+    TextColor3 = Color3.fromRGB(255, 255, 255),
+    Font = FONTE_PROJETO,
+    TextSize = 13,
+    TextXAlignment = Enum.TextXAlignment.Center
 })
 
-local CloseButton = Create("ImageButton", MainFrame, {
-    Name = "CloseButton", Size = UDim2.new(0, 30, 0, 30),
-    Position = UDim2.new(1, -38, 0, 9), BackgroundTransparency = 1,
-    Image = "rbxassetid://78774633521849", ZIndex = 5
+local CloseContainer = Create("Frame", HeaderFrame, {
+    Size = UDim2.new(0, 28, 0, 28),
+    Position = UDim2.new(1, -34, 0, 7),
+    BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+    ZIndex = 5
+}, 0, { Color = Color3.fromRGB(255, 255, 255), Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+
+local CloseButton = Create("TextButton", CloseContainer, {
+    Name = "CloseButton",
+    Size = UDim2.new(1, 0, 1, 0),
+    BackgroundTransparency = 1,
+    Text = "X",
+    TextColor3 = Color3.fromRGB(255, 255, 255),
+    Font = FONTE_PROJETO,
+    TextSize = 16,
+    ZIndex = 6
 })
 
 CloseButton.MouseButton1Click:Connect(function()
@@ -263,53 +591,155 @@ CloseButton.MouseButton1Click:Connect(function()
 end)
 
 local ContentFrame = Create("Frame", MainFrame, {
-    Name = "ContentFrame", Size = UDim2.new(1, -16, 0, 145),
-    Position = UDim2.new(0, 8, 0, 52),
-    BackgroundColor3 = Color3.fromRGB(0, 0, 0), BorderSizePixel = 0
+    Name = "ContentFrame",
+    Size = UDim2.new(1, -16, 0, 230),
+    Position = UDim2.new(0, 8, 0, 48),
+    BackgroundColor3 = Color3.fromRGB(0, 0, 0)
 }, 0, { Color = Color3.fromRGB(255, 255, 255), Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
 
-Create("ImageLabel", ContentFrame, {
-    Size = UDim2.new(0, 110, 0, 110), Position = UDim2.new(0.5, -55, 0.5, -55),
-    BackgroundTransparency = 1, Image = "rbxassetid://107617915493772",
-    ImageTransparency = 0.65
-})
+local function CriarLinhaOpcao(parent, posY, textoBotao)
+    local frameContainer = Create("Frame", parent, {
+        Size = UDim2.new(1, -12, 0, 30),
+        Position = UDim2.new(0, 6, 0, posY),
+        BackgroundTransparency = 1
+    })
 
-local BtnSummon = Create("TextButton", ContentFrame, {
-    Name = "BtnSummon", Size = UDim2.new(0, 150, 0, 38),
-    Position = UDim2.new(0, 8, 0, 10),
-    BackgroundColor3 = Color3.fromRGB(0, 0, 0), Text = "SUMMON ROBOT",
-    TextColor3 = Color3.fromRGB(255, 255, 255), Font = FONTE_PROJETO,
-    TextSize = 11, TextScaled = true
-}, 0, { Color = Color3.fromRGB(255, 255, 255), Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+    local btnTexto = Create("TextButton", frameContainer, {
+        Size = UDim2.new(1, -34, 1, 0),
+        BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+        Text = textoBotao,
+        TextColor3 = Color3.fromRGB(255, 255, 255),
+        Font = FONTE_PROJETO,
+        TextSize = 11,
+        ZIndex = 4
+    }, 0, { Color = Color3.fromRGB(255, 255, 255), Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
 
-local BtnPause = Create("ImageButton", ContentFrame, {
-    Name = "BtnPause", Size = UDim2.new(0, 38, 0, 38),
-    Position = UDim2.new(0, 168, 0, 10), BackgroundTransparency = 1,
-    BorderSizePixel = 0, Image = ID_PLAY, ImageTransparency = 0.7, Visible = true
-})
+    local btnPositivoPuro = Create("ImageButton", frameContainer, {
+        Size = UDim2.new(0, 30, 0, 30),
+        Position = UDim2.new(1, -30, 0, 0),
+        BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+        Image = ID_POSITIVO,
+        ImageTransparency = 0.75,
+        ScaleType = Enum.ScaleType.Fit,
+        ZIndex = 4
+    }, 0, { Color = Color3.fromRGB(255, 255, 255), Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
 
-local pauseLiberado = false
-local function resetPauseBtn()
-    pauseLiberado = false
-    BtnPause.ImageTransparency = 0.7
-    BtnPause.Image = ID_PLAY
+    local function setConcluido(concluido)
+        btnPositivoPuro.ImageTransparency = concluido and 0 or 0.75
+    end
+
+    return btnTexto, btnPositivoPuro, setConcluido
 end
 
-local dragging, dragInput, dragStart, startPos, moved, abaAberta = false, nil, nil, nil, false, false
+local BtnInvokeProps, BtnPositivoInvoke, SetInvokeConcluido = CriarLinhaOpcao(ContentFrame, 6, "INVOKE PROPS")
+local BtnConstruir, BtnPositivoConstruir, SetConstruirConcluido = CriarLinhaOpcao(ContentFrame, 40, "Construir Structure")
+local BtnGiveLight, BtnPositivoLight, SetGiveLightConcluido = CriarLinhaOpcao(ContentFrame, 74, "Give Light (off)")
+
+local function CriarLinhaRotacao(parent, posY, labelLeft, labelRight, callbackLeft, callbackRight, getDisplayText)
+    local frame = Create("Frame", parent, {
+        Size = UDim2.new(1, -12, 0, 26),
+        Position = UDim2.new(0, 6, 0, posY),
+        BackgroundTransparency = 1
+    })
+
+    local btnL = Create("TextButton", frame, {
+        Size = UDim2.new(0, 38, 1, 0),
+        BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+        Text = labelLeft,
+        TextColor3 = Color3.fromRGB(255, 255, 255),
+        Font = FONTE_PROJETO,
+        TextSize = 9,
+        ZIndex = 4
+    }, 0, { Color = Color3.fromRGB(255, 255, 255), Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+
+    local btnDisplay = Create("TextButton", frame, {
+        Size = UDim2.new(1, -84, 1, 0),
+        Position = UDim2.new(0, 42, 0, 0),
+        BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+        Text = getDisplayText(),
+        TextColor3 = Color3.fromRGB(255, 255, 255),
+        Font = FONTE_PROJETO,
+        TextSize = 10,
+        ZIndex = 4
+    }, 0, { Color = Color3.fromRGB(255, 255, 255), Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+
+    local btnR = Create("TextButton", frame, {
+        Size = UDim2.new(0, 38, 1, 0),
+        Position = UDim2.new(1, -38, 0, 0),
+        BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+        Text = labelRight,
+        TextColor3 = Color3.fromRGB(255, 255, 255),
+        Font = FONTE_PROJETO,
+        TextSize = 9,
+        ZIndex = 4
+    }, 0, { Color = Color3.fromRGB(255, 255, 255), Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+
+    btnL.MouseButton1Click:Connect(function() callbackLeft() btnDisplay.Text = getDisplayText() end)
+    btnR.MouseButton1Click:Connect(function() callbackRight() btnDisplay.Text = getDisplayText() end)
+
+    return btnDisplay
+end
+
+local DispY = CriarLinhaRotacao(ContentFrame, 110, "< L", "R >",
+    function() rotY = (rotY - 45) % 360 end,
+    function() rotY = (rotY + 45) % 360 end,
+    function() return string.format("L/R (Y): %d°", rotY) end
+)
+
+local DispX = CriarLinhaRotacao(ContentFrame, 140, "UP", "DN",
+    function() rotX = (rotX + 45) % 360 end,
+    function() rotX = (rotX - 45) % 360 end,
+    function() return string.format("U/D (X): %d°", rotX) end
+)
+
+local DispZ = CriarLinhaRotacao(ContentFrame, 170, "RL L", "RL R",
+    function() rotZ = (rotZ - 45) % 360 end,
+    function() rotZ = (rotZ + 45) % 360 end,
+    function() return string.format("ROLL (Z): %d°", rotZ) end
+)
+
+local BtnResetRot = Create("TextButton", ContentFrame, {
+    Size = UDim2.new(1, -12, 0, 20),
+    Position = UDim2.new(0, 6, 0, 202),
+    BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+    Text = "RESET ROTATION",
+    TextColor3 = Color3.fromRGB(255, 255, 255),
+    Font = FONTE_PROJETO,
+    TextSize = 9,
+    ZIndex = 4
+}, 0, { Color = Color3.fromRGB(255, 255, 255), Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+
+BtnResetRot.MouseButton1Click:Connect(function()
+    rotX, rotY, rotZ = 0, 0, 0
+    DispX.Text = "U/D (X): 0°"
+    DispY.Text = "L/R (Y): 0°"
+    DispZ.Text = "ROLL (Z): 0°"
+end)
+
+local dragging = false
+local dragInput = nil
+local dragStart = nil
+local startPos = nil
+local moved = false
+local abaAberta = false
 local tweenInfo = TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
 
 HeaderFrame.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        dragging, moved = true, false
-        dragStart, startPos = input.Position, MainFrame.Position
+        dragging = true
+        moved = false
+        dragStart = input.Position
+        startPos = MainFrame.Position
+
         local connection
         connection = input.Changed:Connect(function()
             if input.UserInputState == Enum.UserInputState.End then
                 dragging = false
-                connection:Disconnect()
+                if connection then connection:Disconnect() end
+
                 if not moved then
                     abaAberta = not abaAberta
-                    local targetSize = abaAberta and UDim2.new(0, 240, 0, 210) or UDim2.new(0, 240, 0, 48)
+                    local targetSize = abaAberta and UDim2.new(0, 260, 0, 286) or UDim2.new(0, 260, 0, 42)
                     TweenService:Create(MainFrame, tweenInfo, { Size = targetSize }):Play()
                 end
             end
@@ -326,233 +756,302 @@ end)
 UserInputService.InputChanged:Connect(function(input)
     if input == dragInput and dragging then
         local delta = input.Position - dragStart
-        if math.abs(delta.X) > 5 or math.abs(delta.Y) > 5 then moved = true end
+        if math.abs(delta.X) > 5 or math.abs(delta.Y) > 5 then
+            moved = true
+        end
         MainFrame.Position = UDim2.new(
-            startPos.X.Scale, startPos.X.Offset + delta.X,
-            startPos.Y.Scale, startPos.Y.Offset + delta.Y
+            startPos.X.Scale,
+            startPos.X.Offset + delta.X,
+            startPos.Y.Scale,
+            startPos.Y.Offset + delta.Y
         )
     end
 end)
 
--- ============================================================
--- Robô (com WARNs)
--- ============================================================
+--------------------------------------------------------------------------------
+-- LÓGICA DE INVOCAÇÃO (atualizada para Model com PrimaryPart)
+--------------------------------------------------------------------------------
+local function ExecutarInvokeProps()
+    task.spawn(function()
+        BtnInvokeProps.Text = "EQUIPANDO..."
+        SetInvokeConcluido(false)
 
-local function startRobot(btnSummonRef)
-    stopRobot()
-    resetPauseBtn()
+        local target_base = workspace:FindFirstChild("Baseplate") or workspace.Terrain
+        local character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+        local hrp = character:FindFirstChild("HumanoidRootPart")
+        if not hrp then return end
 
-    logDiag("START", "Iniciando startRobot...")
-
-    local propRemotes = nil
-    for tentativa = 1, 10 do
-        propRemotes = getOrganizedProps()
-        logDiag("START", string.format("Tentativa %d/10: propRemotes=%s count=%d",
-            tentativa, tostring(propRemotes ~= nil), propRemotes and #propRemotes or 0))
-        if propRemotes and #propRemotes >= TOTAL_PROPS then break end
-        task.wait(0.3)
-    end
-
-    if not propRemotes or #propRemotes < TOTAL_PROPS then
-        logDiag("START", "FALHOU: props insuficientes")
-        if btnSummonRef then
-            btnSummonRef.Text = "ERRO PROPS (RETRY)"
-            task.wait(2)
-            btnSummonRef.Text = "SUMMON ROBOT"
-            btnSummonRef.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-        end
-        return false
-    end
-
-    roboAtivo = true
-    roboPausado = false
-    lastSend = 0
-    limitePecasAtivas = 1
-
-    local warnedFirstLoop = false
-
-    loopThread = RunService.PostSimulation:Connect(function()
-        if not roboAtivo then
-            if loopThread then loopThread:Disconnect() end
+        local toolPropMake = EnsurePropMakerTool()
+        if not toolPropMake then
+            BtnInvokeProps.Text = "ERRO: TOOL NAO ENCONTRADA"
+            task.wait(1.5)
+            BtnInvokeProps.Text = "INVOKE PROPS"
             return
         end
 
-        local currentTime = os.clock()
-        if currentTime - lastSend < SEND_INTERVAL then return end
-        lastSend = currentTime
+        local centerPos = hrp.Position + Vector3.new(0, -2, 0)
+        local radius = 20
+
+        for index = 1, TOTAL_PROPS do
+            local propConfig = EstrelaLayout[index]
+            BtnInvokeProps.Text = string.format("INVOCANDO %d/%d...", index, TOTAL_PROPS)
+
+            SetActivePropType(propConfig.PropId, propConfig.Categoria)
+            toolPropMake = EnsurePropMakerTool()
+
+            local angle = (index / TOTAL_PROPS) * (math.pi * 2)
+            local offset = Vector3.new(math.sin(angle) * radius, 0, math.cos(angle) * radius)
+            local spawnPoint = centerPos + offset
+
+            if toolPropMake then
+                pcall(function()
+                    toolPropMake:FireServer(target_base, spawnPoint)
+                end)
+            end
+
+            local propList = {}
+            local timeout = 0
+            repeat
+                task.wait(0.03)
+                timeout = timeout + 0.03
+                propList = getOrganizedProps()
+            until #propList >= index or timeout >= 0.6
+
+            if propList[index] then
+                local propModel = propList[index]
+                if propConfig.Color then
+                    AplicarCorProp(propModel, propConfig.Color)
+                end
+            end
+
+            task.wait(TEMPO_SPAWN_PROP - 0.03)
+        end
+
+        BtnInvokeProps.Text = "INVOKE PROPS"
+        SetInvokeConcluido(true)
+    end)
+end
+
+BtnInvokeProps.MouseButton1Click:Connect(ExecutarInvokeProps)
+BtnPositivoInvoke.MouseButton1Click:Connect(ExecutarInvokeProps)
+
+--------------------------------------------------------------------------------
+-- MONTAGEM DA ESTRUTURA E MOVIMENTAÇÃO SUAVE
+--------------------------------------------------------------------------------
+local function ExecutarConstrucao()
+    if roboAtivo then
+        stopRobot()
+        BtnConstruir.Text = "Construir Structure"
+        SetConstruirConcluido(false)
+        BtnGiveLight.Text = "Give Light (off)"
+        SetGiveLightConcluido(false)
+        return
+    end
+
+    task.spawn(function()
+        stopRobot()
+        BtnConstruir.Text = "MAPEANDO..."
+
+        local propList = getOrganizedProps()
+        local totalInvocados = #propList
+
+        if totalInvocados == 0 then
+            BtnConstruir.Text = "NENHUM PROP DETECTADO"
+            task.wait(1.5)
+            BtnConstruir.Text = "Construir Structure"
+            return
+        end
 
         local char = LocalPlayer.Character
         local hrp = char and char:FindFirstChild("HumanoidRootPart")
         if not hrp then return end
 
-        local robotBaseCF = hrp.CFrame * CFrame.new(0, ALTURA_OFF, DISTANCIA_ATRAS)
+        baseMontagemCF = hrp.CFrame
+        currentSmoothCF = baseMontagemCF
+        roboAtivo = true
+        seguiAtivo = false
 
-        for i = 1, limitePecasAtivas do
-            local entry = propRemotes[i]
-            local layout = EstrelaLayout[i]
-            if entry and layout then
-                local targetCF = robotBaseCF * layout.CFrameToPlayer
-                if not roboPausado then
-                    frozenPositions[i] = targetCF
-                end
-                local cfToSend = roboPausado and frozenPositions[i] or targetCF
-                if cfToSend then
-                    if not warnedFirstLoop and i == 1 then
-                        warnedFirstLoop = true
-                        logDiag("LOOP", string.format(
-                            "Primeiro envio: i=%d prop=%s remote=%s cf=%s",
-                            i,
-                            entry.prop and entry.prop:GetFullName() or "nil",
-                            tostring(entry.remote ~= nil),
-                            tostring(cfToSend)
-                        ))
-                    end
-                    task.spawn(function()
-                        sendPropCFrame(entry.prop, entry.remote, cfToSend)
-                    end)
-                end
-            else
-                if not warnedFirstLoop and i == 1 then
-                    warnedFirstLoop = true
-                    logDiag("LOOP", string.format(
-                        "PRIMEIRO ITEM INVALIDO: entry=%s layout=%s",
-                        tostring(entry), tostring(layout)
-                    ))
-                end
+        -- Ativa BeginPreview em todos os props
+        for i = 1, totalInvocados do
+            local prop = propList[i]
+            if prop then
+                beginPreview(prop)
+                previewStarted[prop] = true
+                task.wait(0.05)
             end
         end
-    end)
 
-    task.spawn(function()
-        for i = 1, TOTAL_PROPS do
-            if not roboAtivo then break end
-            limitePecasAtivas = i
-            if btnSummonRef then
-                btnSummonRef.Text = string.format("ASSEMBLING (%d/%d)", i, TOTAL_PROPS)
-            end
-            task.wait(TEMPO_MONTAGEM_POR_PECA)
-        end
-
-        if roboAtivo and btnSummonRef then
-            btnSummonRef.Text = "FINALIZADO (DESMONTAR)"
-            btnSummonRef.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-            pauseLiberado = true
-            BtnPause.ImageTransparency = 0
-            BtnPause.Image = ID_PAUSE
-            logDiag("START", "Montagem concluida, pause liberado")
-        end
-    end)
-
-    return true
-end
-
-BtnPause.MouseButton1Click:Connect(function()
-    if not roboAtivo or not pauseLiberado then return end
-    roboPausado = not roboPausado
-    BtnPause.Image = roboPausado and ID_PLAY or ID_PAUSE
-end)
-
--- ============================================================
--- Invocação
--- ============================================================
-
-local function SetActivePropType(propName, category, color)
-    category = category or "Building"
-    local telemetryRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("TelemetryClientInteraction")
-    local clearToolsRemote = ReplicatedStorage:WaitForChild("RE"):WaitForChild("1Clea1rTool1s")
-
-    telemetryRemote:FireServer("filterClick", {["name"] = category, ["itemType"] = "Props"})
-    task.wait(0.05)
-    telemetryRemote:FireServer("filterClick", {["name"] = propName, ["itemType"] = "Props"})
-    task.wait(0.05)
-    clearToolsRemote:FireServer("RequestingPropName", propName, category)
-    if color then
-        pcall(function()
-            telemetryRemote:FireServer("filterClick", {
-                ["name"] = propName, ["itemType"] = "Props", ["color"] = color
-            })
-        end)
-    end
-    task.wait(0.1)
-end
-
-BtnSummon.MouseButton1Click:Connect(function()
-    if roboAtivo then
-        stopRobot()
-        resetPauseBtn()
-        BtnSummon.Text = "SUMMON ROBOT"
-        BtnSummon.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-        return
-    end
-
-    task.spawn(function()
-        resetPauseBtn()
-        BtnSummon.Text = "EQUIPANDO..."
-        BtnSummon.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-
-        local args1 = {"PickingTools", "PropMaker"}
-        ReplicatedStorage:WaitForChild("RE"):WaitForChild("1Too1l"):InvokeServer(unpack(args1))
-        task.wait(0.3)
-
-        local backpack = LocalPlayer:WaitForChild("Backpack")
-        local propMakerTool = backpack:FindFirstChild("PropMaker")
-        if propMakerTool then
-            propMakerTool.Parent = LocalPlayer.Character
-            task.wait(0.2)
-        else
-            propMakerTool = LocalPlayer.Character:FindFirstChild("PropMaker")
-            if not propMakerTool then
-                BtnSummon.Text = "ERRO: TOOL N/A"
-                task.wait(2)
-                BtnSummon.Text = "SUMMON ROBOT"
+        loopThread = RunService.PostSimulation:Connect(function(deltaTime)
+            if not roboAtivo then
+                if loopThread then loopThread:Disconnect() end
                 return
             end
-        end
 
-        local toolPropMake = propMakerTool:WaitForChild("Tool_PropMake", 5)
-        if not toolPropMake then
-            BtnSummon.Text = "ERRO: REMOTE N/A"
-            task.wait(2)
-            BtnSummon.Text = "SUMMON ROBOT"
-            return
-        end
+            local currentHRP = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+            local targetBaseCF = seguiAtivo and currentHRP and currentHRP.CFrame or baseMontagemCF
 
-        local target_base = workspace:FindFirstChild("Baseplate") or workspace.Terrain
-        local character = LocalPlayer.Character
-        local hrp = character and character:FindFirstChild("HumanoidRootPart")
-        if not hrp then return end
+            if targetBaseCF then
+                if not currentSmoothCF then currentSmoothCF = targetBaseCF end
+                currentSmoothCF = currentSmoothCF:Lerp(targetBaseCF, math.clamp(deltaTime * 25, 0.15, 1))
 
-        local basePos = hrp.Position + Vector3.new(0, -3, 0)
+                local rot3D = CFrame.Angles(math.rad(rotX), math.rad(rotY), math.rad(rotZ))
 
-        logDiag("INVOKE", "Iniciando invocacao dos " .. TOTAL_PROPS .. " props")
+                for i = 1, totalInvocados do
+                    local prop = propList[i]
+                    local config = EstrelaLayout[i]
 
-        for i, layout in ipairs(EstrelaLayout) do
-            BtnSummon.Text = string.format("PROP %d/%d", i, TOTAL_PROPS)
-            SetActivePropType(layout.PropId, layout.Categoria, layout.Color)
-            task.wait(0.2)
-
-            local spawnPos = basePos + layout.CFrameToPlayer.Position
-
-            local ok, err = pcall(function()
-                toolPropMake:FireServer(target_base, spawnPos)
-            end)
-            if not ok then
-                logDiag("INVOKE", string.format("FALHA prop %d (%s): %s", i, layout.PropId, tostring(err)))
+                    if prop and config then
+                        local finalCF = currentSmoothCF * rot3D * config.CFrameToPlayer
+                        movePropLocal(prop, finalCF)
+                    end
+                end
             end
+        end)
 
-            task.wait(1.0)
-        end
-
-        logDiag("INVOKE", "Invocacao concluida. Aguardando 0.5s antes de startRobot...")
-        BtnSummon.Text = "ASSEMBLING..."
-        task.wait(0.5)
-        BtnSummon.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-
-        local sucesso = startRobot(BtnSummon)
-        if not sucesso then
-            BtnSummon.Text = "SUMMON ROBOT"
-            BtnSummon.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-            resetPauseBtn()
-        end
+        BtnConstruir.Text = "Construir Structure"
+        SetConstruirConcluido(true)
     end)
+end
+
+BtnConstruir.MouseButton1Click:Connect(ExecutarConstrucao)
+BtnPositivoConstruir.MouseButton1Click:Connect(ExecutarConstrucao)
+
+--------------------------------------------------------------------------------
+-- TOGGLE SEGUIMENTO
+--------------------------------------------------------------------------------
+local function AlternarLuz()
+    if not roboAtivo then return end
+
+    seguiAtivo = not seguiAtivo
+
+    if seguiAtivo then
+        BtnGiveLight.Text = "Give Light (on)"
+        SetGiveLightConcluido(true)
+    else
+        local char = LocalPlayer.Character
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        if hrp then
+            baseMontagemCF = hrp.CFrame
+            currentSmoothCF = baseMontagemCF
+        end
+
+        BtnGiveLight.Text = "Give Light (off)"
+        SetGiveLightConcluido(false)
+    end
+end
+
+BtnGiveLight.MouseButton1Click:Connect(AlternarLuz)
+BtnPositivoLight.MouseButton1Click:Connect(AlternarLuz)
+]=]
+
+    return string.format(templateScript, layoutText)
+end
+
+-- AÇÃO DO BOTÃO "TRANSFORMAR EM EXECUÇÃO"
+BtnTransform.MouseButton1Click:Connect(function()
+    local layoutDigitado = CodeInputBox.Text
+
+    if EhLayoutValido(layoutDigitado) then
+        if not layoutDigitado:find("EstrelaLayout") then
+            layoutDigitado = "local EstrelaLayout = {\n" .. layoutDigitado .. "\n}"
+        end
+
+        scriptExecucaoPronto = GerarScriptExecucaoCompleto(layoutDigitado)
+
+        CodeInputBox.TextSize = 10
+        CodeInputBox.TextWrapped = true
+        CodeInputBox.TextXAlignment = Enum.TextXAlignment.Center
+        CodeInputBox.TextYAlignment = Enum.TextYAlignment.Center
+        CodeInputBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+        CodeInputBox.Text = "\nPROCESSO CONCLUÍDO COM SUCESSO!\n\nO Script de execução foi compilado e armazenado com segurança.\n\nClique no botão 'EXECUTAR' para iniciar."
+
+        print("[MONTADOR]: Layout reconhecido, compilado e protegido com sucesso!")
+    else
+        scriptExecucaoPronto = nil
+        CodeInputBox.TextSize = 11
+        CodeInputBox.TextWrapped = true
+        CodeInputBox.TextXAlignment = Enum.TextXAlignment.Center
+        CodeInputBox.TextYAlignment = Enum.TextYAlignment.Center
+        CodeInputBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+        CodeInputBox.Text = '\nOps, isso não é um layout para o painel "Transformar em Execução".'
+
+        warn("[MONTADOR]: Tentativa de conversão inválida.")
+    end
+end)
+
+-- AÇÃO DO BOTÃO "EXECUTAR"
+BtnExect.MouseButton1Click:Connect(function()
+    if scriptExecucaoPronto then
+        local funcaoCompilada, erroDeSintaxe = loadstring(scriptExecucaoPronto)
+
+        if funcaoCompilada then
+            task.spawn(function()
+                local sucesso, erroDeExecucao = pcall(funcaoCompilada)
+                if sucesso then
+                    print("[EXECUTOR]: Código executado com sucesso!")
+                else
+                    warn("[EXECUTOR - ERRO DE EXECUÇÃO]: " .. tostring(erroDeExecucao))
+                end
+            end)
+
+            MainFrame.Visible = false
+        else
+            warn("[EXECUTOR - ERRO DE SINTAXE]: " .. tostring(erroDeSintaxe))
+        end
+    else
+        CodeInputBox.TextSize = 10
+        CodeInputBox.TextWrapped = true
+        CodeInputBox.TextXAlignment = Enum.TextXAlignment.Center
+        CodeInputBox.TextYAlignment = Enum.TextYAlignment.Center
+        CodeInputBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+        CodeInputBox.Text = "\nNENHUM SCRIPT PRONTO ENCONTRADO!\n\nCole o layout correto e clique em 'Transformar em Execução' primeiro."
+    end
+end)
+
+ToggleButton.MouseButton1Click:Connect(function()
+    MainFrame.Visible = not MainFrame.Visible
+end)
+
+--------------------------------------------------
+-- [SPWN] ADAPTADOR PERSISTENTE
+--------------------------------------------------
+task.spawn(function()
+    local scriptId = "MontadorScript"
+    local scriptConfig = {
+        Name = "Assembly Automation Tool",
+        Category = "Assembly Automation Tool",
+        GuiObject = ScreenGui,
+        OnDestroy = function()
+            pcall(function() ScreenGui:Destroy() end)
+        end
+    }
+
+    _G.ScriptManagerQueue = _G.ScriptManagerQueue or {}
+    _G.RegisteredScriptDatabase = _G.RegisteredScriptDatabase or {}
+
+    local persistedVis = ScreenGui:GetAttribute("SPWN_ManagedVisibility")
+
+    _G.RegisteredScriptDatabase[scriptId] = {
+        Name = scriptConfig.Name,
+        Category = scriptConfig.Category,
+        GuiObject = scriptConfig.GuiObject,
+        IsVisible = (persistedVis == nil) and true or persistedVis,
+        OnDestroy = scriptConfig.OnDestroy
+    }
+
+    local exists = false
+    for _, item in ipairs(_G.ScriptManagerQueue) do
+        if item.id == scriptId then
+            exists = true
+            item.config = scriptConfig
+            break
+        end
+    end
+    if not exists then
+        table.insert(_G.ScriptManagerQueue, {id = scriptId, config = scriptConfig})
+    end
+
+    if _G.ScriptManager and type(_G.ScriptManager.RegisterScript) == "function" then
+        _G.ScriptManager.RegisterScript(scriptId, scriptConfig)
+    end
 end)
