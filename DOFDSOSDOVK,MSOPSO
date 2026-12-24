@@ -6,8 +6,10 @@ local LocalPlayer = Players.LocalPlayer
 
 local FONTE_PROJETO = Enum.Font.Arcade
 
+-- Variável interna para armazenar o código pronto e protegido
 local scriptExecucaoPronto = nil
 
+-- Função Auxiliar para Criação de Elementos
 local function Create(className, parent, properties, cornerRadius, strokeProps)
     local obj = Instance.new(className)
     for k, v in pairs(properties) do obj[k] = v end
@@ -25,6 +27,7 @@ local function Create(className, parent, properties, cornerRadius, strokeProps)
     return obj
 end
 
+-- Sistema de Arrasto Robusto
 local function MakeDraggable(guiObj)
     local dragging = false
     local dragInput = nil
@@ -64,16 +67,19 @@ local function MakeDraggable(guiObj)
     end)
 end
 
+-- ScreenGui Principal
 local ScreenGui = Create("ScreenGui", LocalPlayer:WaitForChild("PlayerGui"), {
     Name = "MontadorStructures_UI",
     ResetOnSpawn = false,
     ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 })
 
+-- [SPWN] Atributos de identificação persistente
 ScreenGui:SetAttribute("SPWN_ManagedScriptID", "MontadorScript")
 ScreenGui:SetAttribute("SPWN_ManagedScriptName", "Assembly Automation Tool")
 ScreenGui:SetAttribute("SPWN_ManagedScriptCategory", "Assembly Automation Tool")
 
+-- [FIX UISCALE] Aumenta a UI no PC (1.9x) e mantém padrão no mobile (1.0x)
 local UiScale = Instance.new("UIScale", ScreenGui)
 UiScale.Name = "SPWN_UIScale"
 
@@ -88,6 +94,7 @@ end
 UpdateUIScale()
 UserInputService.LastInputTypeChanged:Connect(UpdateUIScale)
 
+-- [SPWN] Botão flutuante renomeado para OpenToggleButton (o Manager atua nele)
 local ToggleButton = Create("ImageButton", ScreenGui, {
     Name = "OpenToggleButton",
     Size = UDim2.new(0, 68, 0, 68),
@@ -98,6 +105,7 @@ local ToggleButton = Create("ImageButton", ScreenGui, {
 
 MakeDraggable(ToggleButton)
 
+-- Frame Principal
 local MainFrame = Create("Frame", ScreenGui, {
     Name = "MainFrame",
     Size = UDim2.new(0, 500, 0, 330),
@@ -109,6 +117,7 @@ local MainFrame = Create("Frame", ScreenGui, {
 
 MakeDraggable(MainFrame)
 
+-- Símbolo SOL no Cabeçalho
 Create("ImageLabel", MainFrame, {
     Name = "HeaderIconSol",
     Size = UDim2.new(0, 22, 0, 22),
@@ -117,6 +126,7 @@ Create("ImageLabel", MainFrame, {
     Image = "rbxassetid://107617915493772"
 })
 
+-- Título do Cabeçalho
 Create("TextLabel", MainFrame, {
     Name = "HeaderTitle",
     Size = UDim2.new(0, 380, 0, 24),
@@ -129,6 +139,7 @@ Create("TextLabel", MainFrame, {
     TextXAlignment = Enum.TextXAlignment.Left
 })
 
+-- BOTÃO: Bloco de Notas (Parte Superior Direita)
 local NotebookButton = Create("ImageButton", MainFrame, {
     Name = "NotebookButton",
     Size = UDim2.new(0, 24, 0, 24),
@@ -157,6 +168,7 @@ NotebookButton.MouseButton1Click:Connect(function()
     end)
 end)
 
+-- Botão X de Fechar
 local CloseButton = Create("ImageButton", MainFrame, {
     Name = "CloseButton",
     Size = UDim2.new(0, 22, 0, 22),
@@ -169,6 +181,7 @@ CloseButton.MouseButton1Click:Connect(function()
     ScreenGui:Destroy()
 end)
 
+-- Linha Divisória Superior
 Create("Frame", MainFrame, {
     Size = UDim2.new(1, -16, 0, 1),
     Position = UDim2.new(0, 8, 0, 40),
@@ -176,6 +189,7 @@ Create("Frame", MainFrame, {
     BorderSizePixel = 0
 })
 
+-- Painel Central
 local PanelContainer = Create("ScrollingFrame", MainFrame, {
     Name = "PanelContainer",
     Size = UDim2.new(1, -20, 0, 200),
@@ -189,6 +203,7 @@ local PanelContainer = Create("ScrollingFrame", MainFrame, {
     ClipsDescendants = true
 })
 
+-- Imagem da Máquina de Fundo
 Create("ImageLabel", PanelContainer, {
     Name = "MachineBg",
     Size = UDim2.new(0.95, 0, 0.95, 0),
@@ -199,6 +214,7 @@ Create("ImageLabel", PanelContainer, {
     ScaleType = Enum.ScaleType.Fit
 })
 
+-- Caixa de Entrada de Texto
 local CodeInputBox = Create("TextBox", PanelContainer, {
     Name = "CodeInputBox",
     Size = UDim2.new(1, -12, 1, -12),
@@ -219,6 +235,7 @@ local CodeInputBox = Create("TextBox", PanelContainer, {
     ZIndex = 2
 })
 
+-- Linha Divisória Inferior
 Create("Frame", MainFrame, {
     Size = UDim2.new(1, -16, 0, 1),
     Position = UDim2.new(0, 8, 0, 252),
@@ -226,6 +243,9 @@ Create("Frame", MainFrame, {
     BorderSizePixel = 0
 })
 
+-- ============================================================================
+-- BOTÕES INFERIORES
+-- ============================================================================
 local ButtonContainer = Create("Frame", MainFrame, {
     Name = "ButtonContainer",
     Size = UDim2.new(1, -20, 0, 60),
@@ -233,6 +253,7 @@ local ButtonContainer = Create("Frame", MainFrame, {
     BackgroundTransparency = 1
 })
 
+-- 1. BOTÃO: Transformar em Execução
 local BoxTransform = Create("Frame", ButtonContainer, {
     Name = "BoxTransform",
     Size = UDim2.new(0.44, -4, 0, 40),
@@ -252,6 +273,7 @@ local BtnTransform = Create("TextButton", BoxTransform, {
     ZIndex = 2
 })
 
+-- 2. BOTÃO: LIMPAR INF
 local BoxClear = Create("Frame", ButtonContainer, {
     Name = "BoxClear",
     Size = UDim2.new(0.28, -4, 0, 40),
@@ -280,6 +302,7 @@ BtnClear.MouseButton1Click:Connect(function()
     scriptExecucaoPronto = nil
 end)
 
+-- 3. BOTÃO: EXECUTAR
 local BoxExect = Create("Frame", ButtonContainer, {
     Name = "BoxExect",
     Size = UDim2.new(0.28, -4, 0, 40),
@@ -325,11 +348,12 @@ local LocalPlayer = Players.LocalPlayer
 
 local FONTE_PROJETO = Enum.Font.Arcade
 local ID_POSITIVO = "rbxassetid://79925622669536"
+local PROP_MODEL_NAME = "Prop" .. LocalPlayer.Name
 
 --------------------------------------------------------------------------------
 -- LAYOUT COMPLETO
 --------------------------------------------------------------------------------
-__LAYOUT__
+--[[__LAYOUT_INJECT__]]
 
 --------------------------------------------------------------------------------
 -- VARIÁVEIS DE CONTROLE
@@ -338,91 +362,100 @@ local roboAtivo = false
 local seguiAtivo = false
 local loopThread = nil
 local baseMontagemCF = nil
-local currentSmoothCF = nil
-local previewStarted = {}
 
 local rotX = 0
 local rotY = 0
 local rotZ = 0
 
-local SEND_INTERVAL = 1 / 30
+-- Intervalo conservador para InvokeServer em lote (evita flood no PropEditable_Request)
+local SEND_INTERVAL = 1 / 12
 local lastSend = 0
 local TEMPO_SPAWN_PROP = 0.30
 
-local TOTAL_PROPS = 0
-do
-    for _ in pairs(EstrelaLayout) do TOTAL_PROPS = TOTAL_PROPS + 1 end
-end
-if TOTAL_PROPS == 0 and #EstrelaLayout > 0 then
-    TOTAL_PROPS = #EstrelaLayout
-end
+local currentSmoothCF = nil
+local activePreviewProps = {}
+local busyProps = {}
 
 --------------------------------------------------------------------------------
--- FUNÇÕES AUXILIARES E NOVA LÓGICA DE MOVIMENTO
+-- FUNÇÕES AUXILIARES: PROPEDITABLE_REQUEST & MAPEAMENTO
 --------------------------------------------------------------------------------
-local function getPropEditableRemote()
+local function GetPropEditableRemote()
     local remotes = ReplicatedStorage:FindFirstChild("Remotes")
-    return remotes and remotes:FindFirstChild("PropEditable_Request")
+    if not remotes then return nil end
+    local remote = remotes:FindFirstChild("PropEditable_Request")
+    if remote and remote:IsA("RemoteFunction") then
+        return remote
+    end
+    return nil
 end
 
-local function beginPreview(prop)
-    local req = getPropEditableRemote()
-    if not req or not prop then return false end
+local function PropEditableInvoke(action, propModel, targetCF)
+    local remote = GetPropEditableRemote()
+    if not remote or not propModel or not propModel.Parent then
+        return false
+    end
+
     local ok = pcall(function()
-        req:InvokeServer("BeginPreview", prop)
+        if action == "SetCurrentCFrame" then
+            remote:InvokeServer("SetCurrentCFrame", propModel, targetCF)
+        else
+            remote:InvokeServer(action, propModel)
+        end
     end)
     return ok
 end
 
-local function endPreview(prop)
-    local req = getPropEditableRemote()
-    if not req or not prop then return false end
-    local ok = pcall(function()
-        req:InvokeServer("EndPreview", prop)
-    end)
+local function BeginPropPreview(propModel)
+    if not propModel or not propModel.Parent then return false end
+    if activePreviewProps[propModel] then return true end
+    local ok = PropEditableInvoke("BeginPreview", propModel)
+    if ok then
+        activePreviewProps[propModel] = true
+    end
     return ok
 end
 
-local function setPropCFrameRemote(prop, targetCF)
-    local req = getPropEditableRemote()
-    if not req or not prop then return false end
-    local ok = pcall(function()
-        req:InvokeServer("SetCurrentCFrame", prop, targetCF)
-    end)
-    return ok
+local function EndPropPreview(propModel)
+    if not propModel then return end
+    if activePreviewProps[propModel] then
+        PropEditableInvoke("EndPreview", propModel)
+        activePreviewProps[propModel] = nil
+    end
 end
 
+local function EndAllPropPreviews()
+    for propModel in pairs(activePreviewProps) do
+        EndPropPreview(propModel)
+    end
+    table.clear(activePreviewProps)
+end
+
+-- Localiza os modelos Prop<LocalPlayer.Name> dentro de workspace.WorkspaceCom
 local function getOrganizedProps()
-    local rawProps = {}
     local workspaceCom = workspace:FindFirstChild("WorkspaceCom")
-    local searchRoot = workspaceCom or workspace
+    if not workspaceCom then return {} end
 
-    for _, obj in ipairs(searchRoot:GetDescendants()) do
-        if obj:IsA("Model") and obj.PrimaryPart and obj.Name:find(LocalPlayer.Name, 1, true) then
-            table.insert(rawProps, obj)
+    local found = {}
+    for _, folderOrSlot in ipairs(workspaceCom:GetChildren()) do
+        local propModel = folderOrSlot:FindFirstChild(PROP_MODEL_NAME)
+        if propModel and propModel:IsA("Instance") then
+            table.insert(found, propModel)
         end
     end
 
-    if #rawProps < TOTAL_PROPS and workspaceCom then
-        for _, obj in ipairs(workspace:GetDescendants()) do
-            if obj:IsA("Model") and obj.PrimaryPart and obj.Name:find(LocalPlayer.Name, 1, true) then
-                table.insert(rawProps, obj)
-            end
+    table.sort(found, function(a, b)
+        local pa = a.Parent and a.Parent.Name or ""
+        local pb = b.Parent and b.Parent.Name or ""
+        if pa ~= pb then
+            return pa < pb
         end
-    end
-
-    table.sort(rawProps, function(a, b)
         return a:GetDebugId() < b:GetDebugId()
     end)
-    return rawProps
+
+    return found
 end
 
 local function stopRobot()
-    for prop, _ in pairs(previewStarted) do
-        pcall(function() endPreview(prop) end)
-    end
-    previewStarted = {}
-
     roboAtivo = false
     seguiAtivo = false
     baseMontagemCF = nil
@@ -431,10 +464,12 @@ local function stopRobot()
         loopThread:Disconnect()
         loopThread = nil
     end
+    task.spawn(EndAllPropPreviews)
 end
 
 local function SetActivePropType(propName, category)
     category = category or "Building"
+
     local remotesFolder = ReplicatedStorage:WaitForChild("Remotes", 5)
     local reFolder = ReplicatedStorage:WaitForChild("RE", 5)
 
@@ -478,6 +513,7 @@ end
 
 local function AplicarCorProp(propModel, color3Value)
     if not propModel then return end
+
     local colorString = string.format("%f, %f, %f", color3Value.R, color3Value.G, color3Value.B)
     local reFolder = ReplicatedStorage:FindFirstChild("RE")
 
@@ -683,21 +719,21 @@ local function CriarLinhaRotacao(parent, posY, labelLeft, labelRight, callbackLe
 end
 
 local DispY = CriarLinhaRotacao(ContentFrame, 110, "< L", "R >",
-    function() rotY = (rotY - 45) %% 360 end,
-    function() rotY = (rotY + 45) %% 360 end,
-    function() return string.format("L/R (Y): %%d°", rotY) end
+    function() rotY = (rotY - 45) % 360 end,
+    function() rotY = (rotY + 45) % 360 end,
+    function() return string.format("L/R (Y): %d°", rotY) end
 )
 
 local DispX = CriarLinhaRotacao(ContentFrame, 140, "UP", "DN",
-    function() rotX = (rotX + 45) %% 360 end,
-    function() rotX = (rotX - 45) %% 360 end,
-    function() return string.format("U/D (X): %%d°", rotX) end
+    function() rotX = (rotX + 45) % 360 end,
+    function() rotX = (rotX - 45) % 360 end,
+    function() return string.format("U/D (X): %d°", rotX) end
 )
 
 local DispZ = CriarLinhaRotacao(ContentFrame, 170, "RL L", "RL R",
-    function() rotZ = (rotZ - 45) %% 360 end,
-    function() rotZ = (rotZ + 45) %% 360 end,
-    function() return string.format("ROLL (Z): %%d°", rotZ) end
+    function() rotZ = (rotZ - 45) % 360 end,
+    function() rotZ = (rotZ + 45) % 360 end,
+    function() return string.format("ROLL (Z): %d°", rotZ) end
 )
 
 local BtnResetRot = Create("TextButton", ContentFrame, {
@@ -794,49 +830,41 @@ local function ExecutarInvokeProps()
             return
         end
 
-        local totalProps = TOTAL_PROPS
+        local totalProps = #EstrelaLayout
         local centerPos = hrp.Position + Vector3.new(0, -2, 0)
         local radius = 20
 
         for index = 1, totalProps do
             local propConfig = EstrelaLayout[index]
-            if propConfig then
-                BtnInvokeProps.Text = string.format("INVOCANDO %%d/%%d...", index, totalProps)
+            BtnInvokeProps.Text = string.format("INVOCANDO %d/%d...", index, totalProps)
 
-                SetActivePropType(propConfig.PropId, propConfig.Categoria)
-                toolPropMake = EnsurePropMakerTool()
+            SetActivePropType(propConfig.PropId, propConfig.Categoria)
+            toolPropMake = EnsurePropMakerTool()
 
-                local angle = (index / totalProps) * (math.pi * 2)
-                local offset = Vector3.new(math.sin(angle) * radius, 0, math.cos(angle) * radius)
-                local spawnPoint = centerPos + offset
+            local angle = (index / totalProps) * (math.pi * 2)
+            local offset = Vector3.new(math.sin(angle) * radius, 0, math.cos(angle) * radius)
+            local spawnPoint = centerPos + offset
 
-                if toolPropMake then
-                    pcall(function()
-                        toolPropMake:FireServer(target_base, spawnPoint)
-                    end)
-                end
-
-                local propList = {}
-                local timeout = 0
-                repeat
-                    task.wait(0.03)
-                    timeout = timeout + 0.03
-                    propList = getOrganizedProps()
-                until #propList >= index or timeout >= 0.6
-
-                if propList[index] then
-                    local propModel = propList[index]
-                    if propConfig.Color then
-                        AplicarCorProp(propModel, propConfig.Color)
-                    end
-                    if not previewStarted[propModel] then
-                        beginPreview(propModel)
-                        previewStarted[propModel] = true
-                    end
-                end
-
-                task.wait(TEMPO_SPAWN_PROP - 0.03)
+            if toolPropMake then
+                pcall(function()
+                    toolPropMake:FireServer(target_base, spawnPoint)
+                end)
             end
+
+            local propModels = {}
+            local timeout = 0
+            repeat
+                task.wait(0.03)
+                timeout = timeout + 0.03
+                propModels = getOrganizedProps()
+            until #propModels >= index or timeout >= 0.8
+
+            local propModel = propModels[index]
+            if propModel and propConfig.Color then
+                AplicarCorProp(propModel, propConfig.Color)
+            end
+
+            task.wait(TEMPO_SPAWN_PROP - 0.03)
         end
 
         BtnInvokeProps.Text = "INVOKE PROPS"
@@ -848,7 +876,7 @@ BtnInvokeProps.MouseButton1Click:Connect(ExecutarInvokeProps)
 BtnPositivoInvoke.MouseButton1Click:Connect(ExecutarInvokeProps)
 
 --------------------------------------------------------------------------------
--- MONTAGEM DA ESTRUTURA E MOVIMENTAÇÃO SUAVE
+-- MONTAGEM DA ESTRUTURA (BEGINPREVIEW -> SETCURRENTCFRAME -> ENDPREVIEW)
 --------------------------------------------------------------------------------
 local function ExecutarConstrucao()
     if roboAtivo then
@@ -864,11 +892,18 @@ local function ExecutarConstrucao()
         stopRobot()
         BtnConstruir.Text = "MAPEANDO..."
 
-        local propList = getOrganizedProps()
-        local totalInvocados = #propList
+        local propModels = getOrganizedProps()
+        local totalInvocados = #propModels
 
         if totalInvocados == 0 then
             BtnConstruir.Text = "NENHUM PROP DETECTADO"
+            task.wait(1.5)
+            BtnConstruir.Text = "Construir Structure"
+            return
+        end
+
+        if not GetPropEditableRemote() then
+            BtnConstruir.Text = "SEM PROPEDITABLE_REQUEST"
             task.wait(1.5)
             BtnConstruir.Text = "Construir Structure"
             return
@@ -884,12 +919,13 @@ local function ExecutarConstrucao()
         seguiAtivo = false
         lastSend = 0
 
+        -- Abre sessão de preview em todos os props detectados antes do loop
+        BtnConstruir.Text = "BEGIN PREVIEW..."
         for i = 1, totalInvocados do
-            local prop = propList[i]
-            if prop and not previewStarted[prop] then
-                beginPreview(prop)
-                previewStarted[prop] = true
-                task.wait(0.05)
+            local propModel = propModels[i]
+            if propModel and propModel.Parent then
+                BeginPropPreview(propModel)
+                task.wait(0.02)
             end
         end
 
@@ -913,12 +949,20 @@ local function ExecutarConstrucao()
                 local rot3D = CFrame.Angles(math.rad(rotX), math.rad(rotY), math.rad(rotZ))
 
                 for i = 1, totalInvocados do
-                    local prop = propList[i]
+                    local propModel = propModels[i]
                     local config = EstrelaLayout[i]
 
-                    if prop and config then
+                    if propModel and propModel.Parent and config and not busyProps[propModel] then
                         local finalCF = currentSmoothCF * rot3D * config.CFrameToPlayer
-                        setPropCFrameRemote(prop, finalCF)
+                        busyProps[propModel] = true
+
+                        task.spawn(function()
+                            if not activePreviewProps[propModel] then
+                                BeginPropPreview(propModel)
+                            end
+                            PropEditableInvoke("SetCurrentCFrame", propModel, finalCF)
+                            busyProps[propModel] = nil
+                        end)
                     end
                 end
             end
@@ -958,11 +1002,20 @@ end
 
 BtnGiveLight.MouseButton1Click:Connect(AlternarLuz)
 BtnPositivoLight.MouseButton1Click:Connect(AlternarLuz)
+
+ScreenGui.Destroying:Connect(function()
+    stopRobot()
+end)
 ]=]
 
-    local layoutEscapado = layoutText:gsub("%%", "%%%%")
-    local resultado = templateScript:gsub("__LAYOUT__", function() return layoutEscapado end)
-    return resultado
+    local safeLayout = layoutText:gsub("%%", "%%%%")
+    local injected, count = templateScript:gsub("%-%-%[%[__LAYOUT_INJECT__%]%]", function()
+        return safeLayout:gsub("%%%%", "%%")
+    end)
+    if count == 0 then
+        return templateScript .. "\n" .. layoutText
+    end
+    return injected
 end
 
 -- AÇÃO DO BOTÃO "TRANSFORMAR EM EXECUÇÃO"
@@ -998,7 +1051,7 @@ BtnTransform.MouseButton1Click:Connect(function()
     end
 end)
 
--- AÇÃO DO BOTÃO "EXECUTAR"
+-- AÇÃO DO BOTÃO "EXECUTAR" (Apenas esconde a janela do Montador)
 BtnExect.MouseButton1Click:Connect(function()
     if scriptExecucaoPronto then
         local funcaoCompilada, erroDeSintaxe = loadstring(scriptExecucaoPronto)
@@ -1027,6 +1080,7 @@ BtnExect.MouseButton1Click:Connect(function()
     end
 end)
 
+-- Evento de Toggle da Janela
 ToggleButton.MouseButton1Click:Connect(function()
     MainFrame.Visible = not MainFrame.Visible
 end)
