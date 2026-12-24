@@ -74,28 +74,24 @@ local ScreenGui = Create("ScreenGui", LocalPlayer:WaitForChild("PlayerGui"), {
     ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 })
 
--- [SPWN] Atributos de identificação persistente
 ScreenGui:SetAttribute("SPWN_ManagedScriptID", "MontadorScript")
 ScreenGui:SetAttribute("SPWN_ManagedScriptName", "Assembly Automation Tool")
 ScreenGui:SetAttribute("SPWN_ManagedScriptCategory", "Assembly Automation Tool")
 
--- [FIX UISCALE] Aumenta a UI no PC (1.9x) e mantém padrão no mobile (1.0x)
 local UiScale = Instance.new("UIScale", ScreenGui)
 UiScale.Name = "SPWN_UIScale"
 
 local function UpdateUIScale()
     if not UserInputService.TouchEnabled then
-        UiScale.Scale = 1.9 -- 90% maior no PC
+        UiScale.Scale = 1.9
     else
-        UiScale.Scale = 1.0 -- Tamanho padrão no mobile
+        UiScale.Scale = 1.0
     end
 end
 
 UpdateUIScale()
 UserInputService.LastInputTypeChanged:Connect(UpdateUIScale)
--- [FIX UISCALE fim]
 
--- [SPWN] Botão flutuante renomeado para OpenToggleButton (o Manager atua nele)
 local ToggleButton = Create("ImageButton", ScreenGui, {
     Name = "OpenToggleButton",
     Size = UDim2.new(0, 68, 0, 68),
@@ -106,7 +102,6 @@ local ToggleButton = Create("ImageButton", ScreenGui, {
 
 MakeDraggable(ToggleButton)
 
--- Frame Principal
 local MainFrame = Create("Frame", ScreenGui, {
     Name = "MainFrame",
     Size = UDim2.new(0, 500, 0, 330),
@@ -118,7 +113,6 @@ local MainFrame = Create("Frame", ScreenGui, {
 
 MakeDraggable(MainFrame)
 
--- Símbolo SOL no Cabeçalho
 Create("ImageLabel", MainFrame, {
     Name = "HeaderIconSol",
     Size = UDim2.new(0, 22, 0, 22),
@@ -127,7 +121,6 @@ Create("ImageLabel", MainFrame, {
     Image = "rbxassetid://107617915493772"
 })
 
--- Título do Cabeçalho
 Create("TextLabel", MainFrame, {
     Name = "HeaderTitle",
     Size = UDim2.new(0, 380, 0, 24),
@@ -140,7 +133,6 @@ Create("TextLabel", MainFrame, {
     TextXAlignment = Enum.TextXAlignment.Left
 })
 
--- BOTÃO: Bloco de Notas (Parte Superior Direita)
 local NotebookButton = Create("ImageButton", MainFrame, {
     Name = "NotebookButton",
     Size = UDim2.new(0, 24, 0, 24),
@@ -169,7 +161,6 @@ NotebookButton.MouseButton1Click:Connect(function()
     end)
 end)
 
--- Botão X de Fechar
 local CloseButton = Create("ImageButton", MainFrame, {
     Name = "CloseButton",
     Size = UDim2.new(0, 22, 0, 22),
@@ -182,7 +173,6 @@ CloseButton.MouseButton1Click:Connect(function()
     ScreenGui:Destroy()
 end)
 
--- Linha Divisória Superior
 Create("Frame", MainFrame, {
     Size = UDim2.new(1, -16, 0, 1),
     Position = UDim2.new(0, 8, 0, 40),
@@ -190,7 +180,6 @@ Create("Frame", MainFrame, {
     BorderSizePixel = 0
 })
 
--- Painel Central
 local PanelContainer = Create("ScrollingFrame", MainFrame, {
     Name = "PanelContainer",
     Size = UDim2.new(1, -20, 0, 200),
@@ -204,7 +193,6 @@ local PanelContainer = Create("ScrollingFrame", MainFrame, {
     ClipsDescendants = true
 })
 
--- Imagem da Máquina de Fundo
 Create("ImageLabel", PanelContainer, {
     Name = "MachineBg",
     Size = UDim2.new(0.95, 0, 0.95, 0),
@@ -215,7 +203,6 @@ Create("ImageLabel", PanelContainer, {
     ScaleType = Enum.ScaleType.Fit
 })
 
--- Caixa de Entrada de Texto
 local CodeInputBox = Create("TextBox", PanelContainer, {
     Name = "CodeInputBox",
     Size = UDim2.new(1, -12, 1, -12),
@@ -236,7 +223,6 @@ local CodeInputBox = Create("TextBox", PanelContainer, {
     ZIndex = 2
 })
 
--- Linha Divisória Inferior
 Create("Frame", MainFrame, {
     Size = UDim2.new(1, -16, 0, 1),
     Position = UDim2.new(0, 8, 0, 252),
@@ -244,9 +230,6 @@ Create("Frame", MainFrame, {
     BorderSizePixel = 0
 })
 
--- ============================================================================
--- BOTÕES INFERIORES
--- ============================================================================
 local ButtonContainer = Create("Frame", MainFrame, {
     Name = "ButtonContainer",
     Size = UDim2.new(1, -20, 0, 60),
@@ -254,7 +237,6 @@ local ButtonContainer = Create("Frame", MainFrame, {
     BackgroundTransparency = 1
 })
 
--- 1. BOTÃO: Transformar em Execução
 local BoxTransform = Create("Frame", ButtonContainer, {
     Name = "BoxTransform",
     Size = UDim2.new(0.44, -4, 0, 40),
@@ -274,7 +256,6 @@ local BtnTransform = Create("TextButton", BoxTransform, {
     ZIndex = 2
 })
 
--- 2. BOTÃO: LIMPAR INF
 local BoxClear = Create("Frame", ButtonContainer, {
     Name = "BoxClear",
     Size = UDim2.new(0.28, -4, 0, 40),
@@ -303,7 +284,6 @@ BtnClear.MouseButton1Click:Connect(function()
     scriptExecucaoPronto = nil
 end)
 
--- 3. BOTÃO: EXECUTAR
 local BoxExect = Create("Frame", ButtonContainer, {
     Name = "BoxExect",
     Size = UDim2.new(0.28, -4, 0, 40),
@@ -407,7 +387,6 @@ local function endPreview(prop)
     return ok
 end
 
--- Envia o CFrame direto via PropEditable_Request (é isso que replica no servidor)
 local function setPropCFrameRemote(prop, targetCF)
     local req = getPropEditableRemote()
     if not req or not prop then return false end
@@ -417,7 +396,6 @@ local function setPropCFrameRemote(prop, targetCF)
     return ok
 end
 
--- Coleta os props do jogador (Model com PrimaryPart + nome do jogador)
 local function getOrganizedProps()
     local rawProps = {}
     local workspaceCom = workspace:FindFirstChild("WorkspaceCom")
@@ -444,7 +422,6 @@ local function getOrganizedProps()
 end
 
 local function stopRobot()
-    -- Finaliza preview de todos os props antes de parar
     for prop, _ in pairs(previewStarted) do
         pcall(function() endPreview(prop) end)
     end
@@ -462,7 +439,6 @@ end
 
 local function SetActivePropType(propName, category)
     category = category or "Building"
-
     local remotesFolder = ReplicatedStorage:WaitForChild("Remotes", 5)
     local reFolder = ReplicatedStorage:WaitForChild("RE", 5)
 
@@ -506,7 +482,6 @@ end
 
 local function AplicarCorProp(propModel, color3Value)
     if not propModel then return end
-
     local colorString = string.format("%f, %f, %f", color3Value.R, color3Value.G, color3Value.B)
     local reFolder = ReplicatedStorage:FindFirstChild("RE")
 
@@ -803,7 +778,7 @@ UserInputService.InputChanged:Connect(function(input)
 end)
 
 --------------------------------------------------------------------------------
--- LÓGICA DE INVOCAÇÃO (idêntica ao original; só troca .Parent -> Model direto)
+-- LÓGICA DE INVOCAÇÃO
 --------------------------------------------------------------------------------
 local function ExecutarInvokeProps()
     task.spawn(function()
@@ -825,7 +800,7 @@ local function ExecutarInvokeProps()
 
         local totalProps = TOTAL_PROPS
         local centerPos = hrp.Position + Vector3.new(0, -2, 0)
-        local radius = 20  -- IDÊNTICO ao original
+        local radius = 20
 
         for index = 1, totalProps do
             local propConfig = EstrelaLayout[index]
@@ -858,7 +833,6 @@ local function ExecutarInvokeProps()
                     if propConfig.Color then
                         AplicarCorProp(propModel, propConfig.Color)
                     end
-                    -- Ativa BeginPreview logo após o prop ser criado (para garantir replicação)
                     if not previewStarted[propModel] then
                         beginPreview(propModel)
                         previewStarted[propModel] = true
@@ -879,7 +853,6 @@ BtnPositivoInvoke.MouseButton1Click:Connect(ExecutarInvokeProps)
 
 --------------------------------------------------------------------------------
 -- MONTAGEM DA ESTRUTURA E MOVIMENTAÇÃO SUAVE
--- Fluxo: BeginPreview -> SetCurrentCFrame(CFrame) -> EndPreview
 --------------------------------------------------------------------------------
 local function ExecutarConstrucao()
     if roboAtivo then
@@ -915,7 +888,6 @@ local function ExecutarConstrucao()
         seguiAtivo = false
         lastSend = 0
 
-        -- Ativa BeginPreview em todos os props (uma vez, espaçado)
         for i = 1, totalInvocados do
             local prop = propList[i]
             if prop and not previewStarted[prop] then
@@ -1017,7 +989,6 @@ BtnTransform.MouseButton1Click:Connect(function()
     else
         scriptExecucaoPronto = nil
 
-        -- MENSAGEM DE ERRO
         CodeInputBox.TextSize = 11
         CodeInputBox.TextWrapped = true
         CodeInputBox.TextXAlignment = Enum.TextXAlignment.Center
@@ -1029,13 +1000,12 @@ BtnTransform.MouseButton1Click:Connect(function()
     end
 end)
 
--- AÇÃO DO BOTÃO "EXECUTAR" (Apenas esconde a janela do Montador)
+-- AÇÃO DO BOTÃO "EXECUTAR"
 BtnExect.MouseButton1Click:Connect(function()
     if scriptExecucaoPronto then
         local funcaoCompilada, erroDeSintaxe = loadstring(scriptExecucaoPronto)
 
         if funcaoCompilada then
-            -- 1. Executa o script compilado
             task.spawn(function()
                 local sucesso, erroDeExecucao = pcall(funcaoCompilada)
                 if sucesso then
@@ -1045,7 +1015,6 @@ BtnExect.MouseButton1Click:Connect(function()
                 end
             end)
 
-            -- 2. Recolhe/Esconde apenas a janela do montador
             MainFrame.Visible = false
         else
             warn("[EXECUTOR - ERRO DE SINTAXE]: " .. tostring(erroDeSintaxe))
@@ -1060,7 +1029,6 @@ BtnExect.MouseButton1Click:Connect(function()
     end
 end)
 
--- Evento de Toggle da Janela
 ToggleButton.MouseButton1Click:Connect(function()
     MainFrame.Visible = not MainFrame.Visible
 end)
