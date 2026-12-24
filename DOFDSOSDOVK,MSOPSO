@@ -359,90 +359,101 @@ local ID_POSITIVO = "rbxassetid://79925622669536"
 -- VARIÁVEIS DE CONTROLE
 --------------------------------------------------------------------------------
 local roboAtivo = false
-local seguiAtivo = false
+local roboPausado = false
 local loopThread = nil
-local baseMontagemCF = nil
+local robotBaseCF = nil
 
 local rotX = 0
 local rotY = 0
 local rotZ = 0
 
-local SEND_INTERVAL = 1 / 60
+local SEND_INTERVAL = 1 / 30
 local lastSend = 0
-local TEMPO_SPAWN_PROP = 0.30
+local TEMPO_MONTAGEM_POR_PECA = 0.5
 
-local currentSmoothCF = nil
-local previewStarted = {}
+local limitePecasAtivas = 0
+local frozenPositions = {}
+local previewStarted = {} -- [remote] = true
 
 --------------------------------------------------------------------------------
--- FUNÇÕES AUXILIARES E SISTEMA DE PINTURA
+-- FUNÇÕES AUXILIARES (PREVIEW + ORGANIZAÇÃO DE PROPS)
 --------------------------------------------------------------------------------
--- [ATUALIZADO] getOrganizedProps agora busca Model com PrimaryPart + nome do jogador
--- (o remote SetCurrentCFrame não existe mais)
+
+-- Coleta todos os remotes SetCurrentCFrame cujo Model pai contém o nick do player.
+-- Ordena por GetDebugId() do Model pai (ordem de spawn = ordem do EstrelaLayout).
 local function getOrganizedProps()
     local rawProps = {}
+
     local workspaceCom = workspace:FindFirstChild("WorkspaceCom")
     local searchRoot = workspaceCom or workspace
 
     for _, obj in ipairs(searchRoot:GetDescendants()) do
-        if obj:IsA("Model") and obj.PrimaryPart and obj.Name:find(LocalPlayer.Name, 1, true) then
-            table.insert(rawProps, obj)
+        if obj:IsA("RemoteFunction") and obj.Name == "SetCurrentCFrame" then
+            local parent = obj.Parent
+            if parent and parent.Name:find(LocalPlayer.Name, 1, true) then
+                table.insert(rawProps, { remote = obj, model = parent })
+            end
         end
     end
 
+    -- Fallback: busca no workspace inteiro se não achou em WorkspaceCom
     if #rawProps < #EstrelaLayout and workspaceCom then
         for _, obj in ipairs(workspace:GetDescendants()) do
-            if obj:IsA("Model") and obj.PrimaryPart and obj.Name:find(LocalPlayer.Name, 1, true) then
-                table.insert(rawProps, obj)
+            if obj:IsA("RemoteFunction") and obj.Name == "SetCurrentCFrame" then
+                local parent = obj.Parent
+                if parent and parent.Name:find(LocalPlayer.Name, 1, true) then
+                    table.insert(rawProps, { remote = obj, model = parent })
+                end
             end
         end
     end
 
     table.sort(rawProps, function(a, b)
-        return a:GetDebugId() < b:GetDebugId()
+        return a.model:GetDebugId() < b.model:GetDebugId()
     end)
+
     return rawProps
 end
 
--- [NOVO] Helpers do novo fluxo de movimento
 local function getPropEditableRemote()
     local remotes = ReplicatedStorage:FindFirstChild("Remotes")
     return remotes and remotes:FindFirstChild("PropEditable_Request")
 end
 
-local function beginPreview(prop)
+local function beginPreview(remote)
     local req = getPropEditableRemote()
     if not req then return false end
-    local ok = pcall(function() req:InvokeServer("BeginPreview", prop) end)
+    local model = remote and remote.Parent
+    if not model then return false end
+    local ok = pcall(function()
+        req:InvokeServer("BeginPreview", model)
+    end)
     return ok
 end
 
-local function endPreview(prop)
+local function endPreview(remote)
     local req = getPropEditableRemote()
     if not req then return false end
-    local ok = pcall(function() req:InvokeServer("EndPreview", prop) end)
+    local model = remote and remote.Parent
+    if not model then return false end
+    local ok = pcall(function()
+        req:InvokeServer("EndPreview", model)
+    end)
     return ok
-end
-
-local function movePropLocal(prop, targetCF)
-    if not prop then return end
-    local ok = pcall(function() prop:PivotTo(targetCF) end)
-    if not ok and prop.PrimaryPart then
-        pcall(function() prop:SetPrimaryPartCFrame(targetCF) end)
-    end
 end
 
 local function stopRobot()
-    -- [ATUALIZADO] Finaliza preview de todos os props antes de parar
-    for prop, _ in pairs(previewStarted) do
-        pcall(function() endPreview(prop) end)
+    -- Finaliza preview de todos os props antes de parar
+    for remote, _ in pairs(previewStarted) do
+        pcall(function() endPreview(remote) end)
     end
-    previewStarted = {}
 
     roboAtivo = false
-    seguiAtivo = false
-    baseMontagemCF = nil
-    currentSmoothCF = nil
+    roboPausado = false
+    limitePecasAtivas = 0
+    robotBaseCF = nil
+    frozenPositions = {}
+    previewStarted = {}
     if loopThread then
         loopThread:Disconnect()
         loopThread = nil
@@ -650,7 +661,7 @@ end
 
 local BtnInvokeProps, BtnPositivoInvoke, SetInvokeConcluido = CriarLinhaOpcao(ContentFrame, 6, "INVOKE PROPS")
 local BtnConstruir, BtnPositivoConstruir, SetConstruirConcluido = CriarLinhaOpcao(ContentFrame, 40, "Construir Structure")
-local BtnGiveLight, BtnPositivoLight, SetGiveLightConcluido = CriarLinhaOpcao(ContentFrame, 74, "Give Light (off)")
+local BtnGiveLight, BtnPositivoLight, SetGiveLightConcluido = CriarLinhaOpcao(ContentFrame, 74, "Pause Structure (off)")
 
 --------------------------------------------------------------------------------
 -- CONTROLES DE ROTAÇÃO COMPACTOS
@@ -792,7 +803,7 @@ UserInputService.InputChanged:Connect(function(input)
 end)
 
 --------------------------------------------------------------------------------
--- LÓGICA DE INVOCAÇÃO (idêntica ao original; só troca .Parent -> Model direto)
+-- LÓGICA DE INVOCAÇÃO
 --------------------------------------------------------------------------------
 local function ExecutarInvokeProps()
     task.spawn(function()
@@ -833,16 +844,16 @@ local function ExecutarInvokeProps()
                 end)
             end
 
-            local propList = {}
+            local propRemotes = {}
             local timeout = 0
             repeat
                 task.wait(0.03)
                 timeout = timeout + 0.03
-                propList = getOrganizedProps()
-            until #propList >= index or timeout >= 0.6
+                propRemotes = getOrganizedProps()
+            until #propRemotes >= index or timeout >= 0.6
 
-            if propList[index] then
-                local propModel = propList[index]
+            if propRemotes[index] and propRemotes[index].model then
+                local propModel = propRemotes[index].model
                 if propConfig.Color then
                     AplicarCorProp(propModel, propConfig.Color)
                 end
@@ -861,14 +872,13 @@ BtnPositivoInvoke.MouseButton1Click:Connect(ExecutarInvokeProps)
 
 --------------------------------------------------------------------------------
 -- MONTAGEM DA ESTRUTURA E MOVIMENTAÇÃO SUAVE
--- [ATUALIZADO] BeginPreview -> PivotTo local -> EndPreview
 --------------------------------------------------------------------------------
 local function ExecutarConstrucao()
     if roboAtivo then
         stopRobot()
         BtnConstruir.Text = "Construir Structure"
         SetConstruirConcluido(false)
-        BtnGiveLight.Text = "Give Light (off)"
+        BtnGiveLight.Text = "Pause Structure (off)"
         SetGiveLightConcluido(false)
         return
     end
@@ -877,8 +887,8 @@ local function ExecutarConstrucao()
         stopRobot()
         BtnConstruir.Text = "MAPEANDO..."
 
-        local propList = getOrganizedProps()
-        local totalInvocados = #propList
+        local propRemotes = getOrganizedProps()
+        local totalInvocados = #propRemotes
 
         if totalInvocados == 0 then
             BtnConstruir.Text = "NENHUM PROP DETECTADO"
@@ -887,25 +897,34 @@ local function ExecutarConstrucao()
             return
         end
 
+        if totalInvocados < #EstrelaLayout then
+            BtnConstruir.Text = string.format("PROPS INSUFICIENTES (%%d/%%d)", totalInvocados, #EstrelaLayout)
+            task.wait(2)
+            BtnConstruir.Text = "Construir Structure"
+            return
+        end
+
         local char = LocalPlayer.Character
         local hrp = char and char:FindFirstChild("HumanoidRootPart")
         if not hrp then return end
 
-        baseMontagemCF = hrp.CFrame
-        currentSmoothCF = baseMontagemCF
-        roboAtivo = true
-        seguiAtivo = false
-        lastSend = 0
-
-        -- Ativa BeginPreview em todos os props (uma vez, espaçado)
-        for i = 1, totalInvocados do
-            local prop = propList[i]
-            if prop then
-                beginPreview(prop)
-                previewStarted[prop] = true
-                task.wait(0.1)
+        -- Ativa BeginPreview em todos os props do layout (destrava movimento no servidor)
+        BtnConstruir.Text = "PREVIEW..."
+        for i = 1, #EstrelaLayout do
+            local remote = propRemotes[i] and propRemotes[i].remote
+            if remote then
+                beginPreview(remote)
+                previewStarted[remote] = true
+                task.wait(0.03)
             end
         end
+
+        robotBaseCF = hrp.CFrame
+        roboAtivo = true
+        roboPausado = false
+        limitePecasAtivas = 1
+        lastSend = 0
+        frozenPositions = {}
 
         loopThread = RunService.PostSimulation:Connect(function(deltaTime)
             if not roboAtivo then
@@ -918,28 +937,58 @@ local function ExecutarConstrucao()
             lastSend = currentTime
 
             local currentHRP = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-            local targetBaseCF = seguiAtivo and currentHRP and currentHRP.CFrame or baseMontagemCF
+            if currentHRP then
+                robotBaseCF = currentHRP.CFrame
+            end
 
-            if targetBaseCF then
-                if not currentSmoothCF then currentSmoothCF = targetBaseCF end
-                currentSmoothCF = currentSmoothCF:Lerp(targetBaseCF, math.clamp(deltaTime * 25, 0.15, 1))
+            if not robotBaseCF then return end
 
-                local rot3D = CFrame.Angles(math.rad(rotX), math.rad(rotY), math.rad(rotZ))
+            local rot3D = CFrame.Angles(math.rad(rotX), math.rad(rotY), math.rad(rotZ))
 
-                for i = 1, totalInvocados do
-                    local prop = propList[i]
+            if not roboPausado then
+                -- SEGUINDO: recalcula cada prop ativo a partir do HRP atual
+                for i = 1, limitePecasAtivas do
+                    local remote = propRemotes[i] and propRemotes[i].remote
                     local config = EstrelaLayout[i]
 
-                    if prop and config then
-                        local finalCF = currentSmoothCF * rot3D * config.CFrameToPlayer
-                        movePropLocal(prop, finalCF)
+                    if remote and config then
+                        local finalCF = robotBaseCF * rot3D * config.CFrameToPlayer
+                        frozenPositions[i] = finalCF
+
+                        pcall(function()
+                            remote:InvokeServer(finalCF)
+                        end)
+                    end
+                end
+            else
+                -- PAUSADO: reenvia o último CFrame congelado
+                for i = 1, limitePecasAtivas do
+                    local remote = propRemotes[i] and propRemotes[i].remote
+                    local targetCF = frozenPositions[i]
+
+                    if remote and targetCF then
+                        pcall(function()
+                            remote:InvokeServer(targetCF)
+                        end)
                     end
                 end
             end
         end)
 
-        BtnConstruir.Text = "Construir Structure"
-        SetConstruirConcluido(true)
+        -- Montagem progressiva: 1 -> N peças ativas
+        task.spawn(function()
+            for i = 1, #EstrelaLayout do
+                if not roboAtivo then break end
+                limitePecasAtivas = i
+                BtnConstruir.Text = string.format("ASSEMBLING (%%d/%%d)", i, #EstrelaLayout)
+                task.wait(TEMPO_MONTAGEM_POR_PECA)
+            end
+
+            if roboAtivo then
+                BtnConstruir.Text = "Construir Structure"
+                SetConstruirConcluido(true)
+            end
+        end)
     end)
 end
 
@@ -947,25 +996,18 @@ BtnConstruir.MouseButton1Click:Connect(ExecutarConstrucao)
 BtnPositivoConstruir.MouseButton1Click:Connect(ExecutarConstrucao)
 
 --------------------------------------------------------------------------------
--- TOGGLE SEGUIMENTO
+-- TOGGLE PAUSE (congela a estrutura no último CFrame)
 --------------------------------------------------------------------------------
 local function AlternarLuz()
     if not roboAtivo then return end
 
-    seguiAtivo = not seguiAtivo
+    roboPausado = not roboPausado
 
-    if seguiAtivo then
-        BtnGiveLight.Text = "Give Light (on)"
+    if roboPausado then
+        BtnGiveLight.Text = "Pause Structure (on)"
         SetGiveLightConcluido(true)
     else
-        local char = LocalPlayer.Character
-        local hrp = char and char:FindFirstChild("HumanoidRootPart")
-        if hrp then
-            baseMontagemCF = hrp.CFrame
-            currentSmoothCF = baseMontagemCF
-        end
-
-        BtnGiveLight.Text = "Give Light (off)"
+        BtnGiveLight.Text = "Pause Structure (off)"
         SetGiveLightConcluido(false)
     end
 end
@@ -1057,19 +1099,13 @@ task.spawn(function()
         Category = "Assembly Automation Tool",
         GuiObject = ScreenGui,
         OnDestroy = function()
-            -- [SPWN] Equivalente ao CloseButton original: destrói a GUI.
-            -- NOTA: o script gerado (PropSpawner_CustomUI) é INDEPENDENTE
-            -- e continua rodando mesmo após este Destroy. Para pará-lo,
-            -- o usuário precisa clicar no X do próprio spawner.
             pcall(function() ScreenGui:Destroy() end)
         end
     }
 
-    -- Garante a persistência global na memória
     _G.ScriptManagerQueue = _G.ScriptManagerQueue or {}
     _G.RegisteredScriptDatabase = _G.RegisteredScriptDatabase or {}
 
-    -- [SPWN] Lê visibilidade persistida em vez de hardcoded true
     local persistedVis = ScreenGui:GetAttribute("SPWN_ManagedVisibility")
 
     _G.RegisteredScriptDatabase[scriptId] = {
