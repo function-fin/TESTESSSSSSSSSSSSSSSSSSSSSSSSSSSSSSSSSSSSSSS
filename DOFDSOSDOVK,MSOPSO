@@ -1,1024 +1,558 @@
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
-local TweenService = game:GetService("TweenService")
-local HttpService = game:GetService("HttpService")
-local ChatService = game:GetService("Chat")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local MarketPlaceService = game:GetService("MarketplaceService")
-
-local CoreGui = game:GetService("CoreGui")
+local TweenService = game:GetService("TweenService")
 local LocalPlayer = Players.LocalPlayer
 
--- ===================== ABLY CONFIG =====================
-local ABLY_KEY = "pCejxw.PH5BEw:f0BW6QggirFZYp_ucjwGjIf3la_jd-eNVyl37H-BdQY"
-local CURRENT_SERVER_ID = (game.JobId ~= "" and game.JobId) or "STUDIO_SERVER"
-local ABLY_CHANNEL = "spwansyllas_chat_v1_" .. CURRENT_SERVER_ID
-local CLIENT_ID = tostring(LocalPlayer.UserId)
+local FONTE_PROJETO = Enum.Font.Arcade
 
-local b64chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
-local function base64Encode(data)
-    local bytes = {data:byte(1, -1)}
-    local result = {}
-    local i = 1
-    while i <= #bytes do
-        local a, b, c = bytes[i], bytes[i+1], bytes[i+2]
-        local n = (a or 0) * 65536 + (b or 0) * 256 + (c or 0)
-        local x1 = math.floor(n / 262144) % 64
-        local x2 = math.floor(n / 4096) % 64
-        local x3 = math.floor(n / 64) % 64
-        local x4 = n % 64
-        result[#result+1] = b64chars:sub(x1+1, x1+1)
-        result[#result+1] = b64chars:sub(x2+1, x2+1)
-        if b then result[#result+1] = b64chars:sub(x3+1, x3+1) else result[#result+1] = "=" end
-        if c then result[#result+1] = b64chars:sub(x4+1, x4+1) else result[#result+1] = "=" end
-        i = i + 3
-    end
-    return table.concat(result)
-end
-local AUTH_HEADER = "Basic " .. base64Encode(ABLY_KEY)
+local ID_PLAY = "rbxassetid://105836478027818"
+local ID_PAUSE = "rbxassetid://74204911809504"
 
-local httpRequest = (syn and syn.request) or (http and http.request) or http_request or request
-local function AblyPost(url, body)
-    if not httpRequest then return false end
-    local ok, res = pcall(function()
-        return httpRequest({
-            Url = url, Method = "POST",
-            Headers = { ["Authorization"] = AUTH_HEADER, ["Content-Type"] = "application/json" },
-            Body = body
-        })
-    end)
-    return ok, res
-end
-local function AblyGet(url)
-    if not httpRequest then return false end
-    local ok, res = pcall(function()
-        return httpRequest({
-            Url = url, Method = "GET",
-            Headers = { ["Authorization"] = AUTH_HEADER }
-        })
-    end)
-    return ok, res
-end
+local roboAtivo = false
+local roboPausado = false
+local loopThread = nil
+local limitePecasAtivas = 0
+local frozenPositions = {}
+local previewStarted = {}
 
-local SOUND_ID = "rbxassetid://1293433423"
-local DISCORD_LINK = "https://discord.gg/Zr2QwQ6ws"
+local DISTANCIA_ATRAS = 20
+local ALTURA_OFF = 55
+local SEND_INTERVAL = 1 / 45
+local lastSend = 0
+local TEMPO_MONTAGEM_POR_PECA = 0.5
 
--- ===================== LOG DISCORD (cooldown 6h) =====================
-local WebhookURL = "https://discord.com/api/webhooks/1575555206014570626/aQ5JmA7egnwLckXcAZq7h52rWj8LNnMpz_hN7fahb1YNqeldMtGoAiyQI1LQXVceuin3"
-local function GetExecutor()
-    return (identifyexecutor and identifyexecutor())
-        or (getexecutorname and getexecutorname())
-        or "Desconhecido"
-end
-local placeName = "Desconhecido"
-pcall(function() placeName = MarketPlaceService:GetProductInfo(game.PlaceId).Name end)
+-- ============================================================
+-- LAYOUT ESTRELA (16 props)
+-- ============================================================
 
-local LOG_COOLDOWN = 6 * 60 * 60
-local LOG_FILE = "spwn_log_" .. LocalPlayer.UserId .. ".txt"
-local function GetLastLogTime()
-    if not isfile or not readfile then return 0 end
-    if isfile(LOG_FILE) then
-        local ok, c = pcall(readfile, LOG_FILE)
-        if ok and tonumber(c) then return tonumber(c) end
-    end
-    return 0
-end
-local function SaveLastLogTime(t)
-    if writefile then pcall(writefile, LOG_FILE, tostring(t)) end
-end
-
-local function EnviarLogDiscord()
-    if not httpRequest or WebhookURL == "" then return end
-    local now = os.time()
-    if now - GetLastLogTime() < LOG_COOLDOWN then return end
-    SaveLastLogTime(now)
-
-    local payloadData = {
-        ["username"] = "SPWN CLIENT",
-        ["embeds"] = {{
-            ["title"] = "SPWN CLIENT Executed",
-            ["description"] = "SPWN CLIENT Menu has been executed",
-            ["color"] = 16777215,
-            ["fields"] = {
-                { ["name"] = "Player", ["value"] = "```" .. tostring(LocalPlayer.Name) .. "```", ["inline"] = false },
-                { ["name"] = "User ID", ["value"] = "```" .. tostring(LocalPlayer.UserId) .. "```", ["inline"] = false },
-                { ["name"] = "Account Age", ["value"] = "```" .. tostring(LocalPlayer.AccountAge) .. " days```", ["inline"] = false },
-                { ["name"] = "Executor", ["value"] = "```" .. tostring(GetExecutor()) .. "```", ["inline"] = false },
-                { ["name"] = "Game", ["value"] = "```" .. tostring(placeName) .. "```", ["inline"] = false },
-                { ["name"] = "Place ID", ["value"] = "```" .. tostring(game.PlaceId) .. "```", ["inline"] = false }
-            },
-            ["footer"] = { ["text"] = "SPWN Logs || System by: CHROLLO" }
-        }}
-    }
-    local success, payload = pcall(function() return HttpService:JSONEncode(payloadData) end)
-    if not success then return end
-    task.spawn(function()
-        pcall(function()
-            httpRequest({ Url = WebhookURL, Method = "POST", Headers = { ["Content-Type"] = "application/json" }, Body = payload })
-        end)
-    end)
-end
--- ========================================================
-
-if CoreGui:FindFirstChild("PrivateChatUI") then
-    CoreGui.PrivateChatUI:Destroy()
-end
-
-local COLORS = {
-    PanelBlack = Color3.fromRGB(0, 0, 0),
-    CardDark = Color3.fromRGB(16, 16, 16),
-    BlackInput = Color3.fromRGB(0, 0, 0),
-    White = Color3.fromRGB(255, 255, 255),
-    SubText = Color3.fromRGB(170, 170, 170),
-    BorderDim = Color3.fromRGB(115, 115, 115),
-    ToggleOffBg = Color3.fromRGB(58, 58, 58),
-    ToggleOnBg = Color3.fromRGB(220, 220, 220),
-    ToggleKnobOff = Color3.fromRGB(255, 255, 255),
-    ToggleKnobOn = Color3.fromRGB(20, 20, 20),
-    PrivatePink = Color3.fromRGB(255, 100, 200)
-}
-local ICONS = {
-    Config = "rbxassetid://122647049137802",
-    SunHeader = "rbxassetid://77667780640343",
-    PowerOff = "rbxassetid://129423512956533",
-    Bell = "rbxassetid://106054450773402",
-    CopyText = "rbxassetid://89696314837335",
-    Freeze = "rbxassetid://121256149182197",
-    ClosePV = "rbxassetid://94498250014385",
-    Discord = "rbxassetid://133002472782162"
+local EstrelaLayout = {
+    [1]  = { PropId = "Wall",          Categoria = "Building", CFrameToPlayer = CFrame.new(0.482, 0.986, 9.464, -1.0000, -0.0000, 0.0050, -0.0000, 1.0000, 0.0000, -0.0050, 0.0000, -1.0000), Color = Color3.fromRGB(193, 255, 193) },
+    [2]  = { PropId = "Block2",        Categoria = "Building", CFrameToPlayer = CFrame.new(-8.169, 4.439, 10.886, -0.7514, -0.1560, -0.6411, 0.6328, 0.1050, -0.7672, 0.1870, -0.9822, 0.0198), Color = Color3.fromRGB(193, 255, 193) },
+    [3]  = { PropId = "FenceBarsGrey", Categoria = "Building", CFrameToPlayer = CFrame.new(-11.278, 7.450, 8.703, 0.7733, 0.0497, -0.6321, -0.6072, -0.2287, -0.7609, -0.1824, 0.9722, -0.1467), Color = Color3.fromRGB(99, 95, 98) },
+    [4]  = { PropId = "Block2",        Categoria = "Building", CFrameToPlayer = CFrame.new(-16.509, 10.599, 11.045, 0.7295, 0.6782, -0.0888, -0.5338, 0.6458, 0.5459, 0.4276, -0.3508, 0.8331), Color = Color3.fromRGB(193, 255, 193) },
+    [5]  = { PropId = "Block2",        Categoria = "Building", CFrameToPlayer = CFrame.new(4.276, 29.524, 9.607, -0.0739, -0.9916, 0.1066, -0.9125, 0.0241, -0.4083, 0.4023, -0.1275, -0.9066), Color = Color3.fromRGB(193, 255, 193) },
+    [6]  = { PropId = "Block2",        Categoria = "Building", CFrameToPlayer = CFrame.new(-5.418, 19.246, 11.321, 0.1140, -0.1134, 0.9870, -0.9797, 0.1520, 0.1306, -0.1648, -0.9819, -0.0938), Color = Color3.fromRGB(193, 255, 193) },
+    [7]  = { PropId = "Block2",        Categoria = "Building", CFrameToPlayer = CFrame.new(-1.669, 19.246, 11.204, -0.0838, -0.1135, 0.9900, -0.9862, 0.1520, -0.0660, -0.1430, -0.9819, -0.1246), Color = Color3.fromRGB(193, 255, 193) },
+    [8]  = { PropId = "Block2",        Categoria = "Building", CFrameToPlayer = CFrame.new(1.917, 19.246, 11.458, -0.0502, -0.1135, 0.9923, -0.9878, 0.1520, -0.0326, -0.1471, -0.9818, -0.1197), Color = Color3.fromRGB(193, 255, 193) },
+    [9]  = { PropId = "FenceBarsGrey", Categoria = "Building", CFrameToPlayer = CFrame.new(-5.978, 22.679, 12.751, 0.0436, 0.1538, -0.9871, 0.9933, -0.1128, 0.0263, -0.1073, -0.9816, -0.1577), Color = Color3.fromRGB(99, 95, 98) },
+    [10] = { PropId = "FenceBarsGrey", Categoria = "Building", CFrameToPlayer = CFrame.new(6.627, 22.679, 12.448, 0.0672, -0.1898, -0.9795, 0.9934, -0.0785, 0.0833, -0.0927, -0.9787, 0.1833), Color = Color3.fromRGB(99, 95, 98) },
+    [11] = { PropId = "FenceBarsGrey", Categoria = "Building", CFrameToPlayer = CFrame.new(2.318, 22.679, 12.596, 0.0672, -0.1898, -0.9795, 0.9934, -0.0785, 0.0833, -0.0927, -0.9787, 0.1833), Color = Color3.fromRGB(99, 95, 98) },
+    [12] = { PropId = "FenceBarsGrey", Categoria = "Building", CFrameToPlayer = CFrame.new(-1.016, 22.679, 12.571, 0.0672, -0.1898, -0.9795, 0.9934, -0.0785, 0.0833, -0.0927, -0.9787, 0.1833), Color = Color3.fromRGB(99, 95, 98) },
+    [13] = { PropId = "Block2",        Categoria = "Building", CFrameToPlayer = CFrame.new(6.033, 19.246, 11.431, -0.0724, -0.1134, 0.9909, -0.9869, 0.1519, -0.0548, -0.1443, -0.9819, -0.1230), Color = Color3.fromRGB(193, 255, 193) },
+    [14] = { PropId = "Block2",        Categoria = "Building", CFrameToPlayer = CFrame.new(-4.299, 29.524, 10.898, -0.0836, -0.9916, 0.0992, -0.8702, 0.0241, -0.4922, 0.4856, -0.1275, -0.8648), Color = Color3.fromRGB(193, 255, 193) },
+    [15] = { PropId = "Block2",        Categoria = "Building", CFrameToPlayer = CFrame.new(0.813, 29.524, 9.275, -0.0739, -0.9916, 0.1066, -0.9125, 0.0241, -0.4083, 0.4023, -0.1275, -0.9066), Color = Color3.fromRGB(193, 255, 193) },
+    [16] = { PropId = "Block2",        Categoria = "Building", CFrameToPlayer = CFrame.new(8.093, 29.524, 9.582, -0.0739, -0.9916, 0.1066, -0.9125, 0.0241, -0.4083, 0.4023, -0.1275, -0.9066), Color = Color3.fromRGB(193, 255, 193) },
 }
 
-local ChatSettings = { Notifications = true, CopyText = false, FreezeChat = false }
-local mutedPlayers = {}
-local messagesByUser = {}
-local currentPrivateTarget = nil
+local TOTAL_PROPS = #EstrelaLayout
 
-local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "PrivateChatUI"
-ScreenGui.ResetOnSpawn = false
-ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-ScreenGui.Parent = CoreGui
+-- ============================================================
+-- WARNs de diagnóstico
+-- ============================================================
 
-EnviarLogDiscord()
-
-local uiScale = Instance.new("UIScale")
-uiScale.Parent = ScreenGui
-local function updateUIScale()
-    if not UserInputService.TouchEnabled then uiScale.Scale = 1.7 else uiScale.Scale = 1.0 end
-end
-updateUIScale()
-UserInputService:GetPropertyChangedSignal("TouchEnabled"):Connect(updateUIScale)
-
-local NotificationSound = Instance.new("Sound")
-NotificationSound.SoundId = SOUND_ID
-NotificationSound.Volume = 1
-NotificationSound.Parent = ScreenGui
-
-local function EscapeRichText(text)
-    if not text then return "" end
-    text = tostring(text)
-    text = text:gsub("&", "&amp;"); text = text:gsub("<", "&lt;"); text = text:gsub(">", "&gt;")
-    text = text:gsub('"', "&quot;"); text = text:gsub("'", "&#39;")
-    return text
-end
-local function CleanInvisibleChars(str)
-    if not str then return "" end
-    return tostring(str):gsub("[%z\1-\9\11\12\14-\31]", "")
-end
-local function NormalizeStandaloneSeconds(text)
-    return (tostring(text or ""):gsub("^%s*segundos%s*$", "s"))
+local function logDiag(tag, msg)
+    warn(string.format("[DIAG %s] %s", tag, msg))
 end
 
-local recentMessages = {}
-local DEDUP_WINDOW = 3
-local function IsDuplicate(username, msg)
-    local sig = tostring(username) .. "|" .. tostring(msg)
-    local now = os.clock()
-    for k, t in pairs(recentMessages) do
-        if now - t > DEDUP_WINDOW then recentMessages[k] = nil end
-    end
-    if recentMessages[sig] and (now - recentMessages[sig]) <= DEDUP_WINDOW then return true end
-    recentMessages[sig] = now
-    return false
+-- ============================================================
+-- Utilitários
+-- ============================================================
+
+local function cframeToString(cf)
+    local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = cf:GetComponents()
+    return string.format(
+        "%.9f, %.9f, %.9f, %.9f, %.9f, %.9f, %.9f, %.9f, %.9f, %.9f, %.9f, %.9f",
+        x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22
+    )
 end
 
-local function MakeDraggable(guiObject, dragHandle)
-    dragHandle = dragHandle or guiObject
-    local dragging, dragInput, dragStart, startPos = false, nil, nil, nil
-    local hasMoved = false
-    dragHandle.InputBegan:Connect(function(input)
-        if ChatSettings.FreezeChat then return end
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = true; hasMoved = false; dragStart = input.Position; startPos = guiObject.Position
-            input.Changed:Connect(function() if input.UserInputState == Enum.UserInputState.End then dragging = false end end)
-        end
-    end)
-    dragHandle.InputChanged:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then dragInput = input end
-    end)
-    UserInputService.InputChanged:Connect(function(input)
-        if ChatSettings.FreezeChat then dragging = false; return end
-        if input == dragInput and dragging then
-            local delta = input.Position - dragStart
-            if delta.Magnitude > 4 then hasMoved = true end
-            guiObject.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
-        end
-    end)
-    return function() return hasMoved end
-end
-
--- ====== UI (idêntica) ======
-local ToggleButton = Instance.new("TextButton")
-ToggleButton.Name = "ChatToggleButton"
-ToggleButton.Size = UDim2.new(0, 44, 0, 130)
-ToggleButton.Position = UDim2.new(0, 14, 0.5, -65)
-ToggleButton.BackgroundColor3 = COLORS.PanelBlack
-ToggleButton.BackgroundTransparency = 0.45
-ToggleButton.BorderSizePixel = 0
-ToggleButton.AutoButtonColor = false
-ToggleButton.Text = "C\nH\nA\nT"
-ToggleButton.TextColor3 = COLORS.White
-ToggleButton.TextSize = 16
-ToggleButton.Font = Enum.Font.GothamBlack
-ToggleButton.LineHeight = 1.15
-ToggleButton.Parent = ScreenGui
-Instance.new("UICorner", ToggleButton).CornerRadius = UDim.new(0, 8)
-MakeDraggable(ToggleButton)
-
-local MainPanel = Instance.new("Frame")
-MainPanel.Name = "ChatMainPanel"
-MainPanel.Size = UDim2.new(0, 414, 0, 283)
-MainPanel.Position = UDim2.new(0.5, -207, 0.5, -141)
-MainPanel.BackgroundColor3 = COLORS.PanelBlack
-MainPanel.BackgroundTransparency = 0.45
-MainPanel.BorderSizePixel = 0
-MainPanel.Visible = true
-MainPanel.Parent = ScreenGui
-Instance.new("UICorner", MainPanel).CornerRadius = UDim.new(0, 10)
-MakeDraggable(MainPanel)
-
-local NotificationFrame = Instance.new("Frame")
-NotificationFrame.Name = "NotificationFrame"
-NotificationFrame.Size = UDim2.new(0, 380, 0, 56)
-NotificationFrame.Position = UDim2.new(0, 14, 1, -76)
-NotificationFrame.BackgroundColor3 = Color3.fromRGB(12, 12, 12)
-NotificationFrame.BackgroundTransparency = 0.05
-NotificationFrame.BorderSizePixel = 0
-NotificationFrame.Visible = false
-NotificationFrame.ZIndex = 150
-NotificationFrame.Parent = ScreenGui
-Instance.new("UICorner", NotificationFrame).CornerRadius = UDim.new(0, 28)
-local NotifStroke = Instance.new("UIStroke", NotificationFrame)
-NotifStroke.Color = Color3.fromRGB(255, 255, 255)
-NotifStroke.Thickness = 1.5
-NotifStroke.Transparency = 0
-
-local NotifAvatar = Instance.new("ImageLabel")
-NotifAvatar.Name = "AvatarImage"
-NotifAvatar.Size = UDim2.new(0, 40, 0, 40)
-NotifAvatar.Position = UDim2.new(0, 10, 0.5, -20)
-NotifAvatar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-NotifAvatar.BackgroundTransparency = 1
-NotifAvatar.ZIndex = 151
-NotifAvatar.Parent = NotificationFrame
-Instance.new("UICorner", NotifAvatar).CornerRadius = UDim.new(0, 10)
-
-local NotifDivider = Instance.new("Frame")
-NotifDivider.Size = UDim2.new(0, 2, 0.7, 0)
-NotifDivider.Position = UDim2.new(0, 60, 0.15, 0)
-NotifDivider.BackgroundColor3 = Color3.fromRGB(80, 80, 80)
-NotifDivider.BorderSizePixel = 0
-NotifDivider.ZIndex = 151
-NotifDivider.Parent = NotificationFrame
-
-local NotifName = Instance.new("TextLabel")
-NotifName.Size = UDim2.new(1, -130, 0, 20)
-NotifName.Position = UDim2.new(0, 70, 0, 10)
-NotifName.BackgroundTransparency = 1
-NotifName.TextColor3 = Color3.fromRGB(255, 255, 255)
-NotifName.Font = Enum.Font.Arcade
-NotifName.TextSize = 14
-NotifName.TextXAlignment = Enum.TextXAlignment.Left
-NotifName.TextTruncate = Enum.TextTruncate.AtEnd
-NotifName.ZIndex = 151
-NotifName.Parent = NotificationFrame
-
-local NotifText = Instance.new("TextLabel")
-NotifText.Name = "NotifText"
-NotifText.Size = UDim2.new(1, -130, 0, 18)
-NotifText.Position = UDim2.new(0, 70, 0, 30)
-NotifText.BackgroundTransparency = 1
-NotifText.TextColor3 = Color3.fromRGB(180, 180, 180)
-NotifText.Font = Enum.Font.Arcade
-NotifText.TextSize = 13
-NotifText.TextXAlignment = Enum.TextXAlignment.Left
-NotifText.TextTruncate = Enum.TextTruncate.AtEnd
-NotifText.ZIndex = 151
-NotifText.Parent = NotificationFrame
-
-local NotifCloseBtn = Instance.new("TextButton")
-NotifCloseBtn.Name = "CloseBtn"
-NotifCloseBtn.Size = UDim2.new(0, 30, 0, 30)
-NotifCloseBtn.Position = UDim2.new(1, -40, 0.5, -15)
-NotifCloseBtn.BackgroundTransparency = 1
-NotifCloseBtn.Text = "×"
-NotifCloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-NotifCloseBtn.Font = Enum.Font.Arcade
-NotifCloseBtn.TextSize = 24
-NotifCloseBtn.ZIndex = 152
-NotifCloseBtn.Parent = NotificationFrame
-
-local thumbCache = {}
-local function GetThumbnail(userId)
-    if not userId or userId == 0 then return "rbxassetid://0" end
-    if thumbCache[userId] then return thumbCache[userId] end
-    local ok, url = pcall(function() return Players:GetUserThumbnailAsync(userId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size420x420) end)
-    thumbCache[userId] = ok and url or "rbxassetid://0"
-    return thumbCache[userId]
-end
-
-local currentNotifTask = nil
-local function HideNotification()
-    if currentNotifTask then task.cancel(currentNotifTask); currentNotifTask = nil end
-    NotificationFrame.Visible = false
-end
-local function ShowNotification(senderName, message, userId)
-    if not ChatSettings.Notifications then return end
-    if currentNotifTask then task.cancel(currentNotifTask); currentNotifTask = nil end
-    NotificationSound:Play()
-    NotifName.Text = CleanInvisibleChars(senderName)
-    NotifText.Text = CleanInvisibleChars(message)
-    NotifAvatar.Image = GetThumbnail(userId)
-    NotificationFrame.Visible = true
-    NotificationFrame.BackgroundTransparency = 0.05
-    NotifName.TextTransparency = 0; NotifText.TextTransparency = 0; NotifAvatar.ImageTransparency = 0
-    currentNotifTask = task.delay(2, function()
-        TweenService:Create(NotificationFrame, TweenInfo.new(0.3), {BackgroundTransparency = 1}):Play()
-        TweenService:Create(NotifName, TweenInfo.new(0.3), {TextTransparency = 1}):Play()
-        TweenService:Create(NotifText, TweenInfo.new(0.3), {TextTransparency = 1}):Play()
-        TweenService:Create(NotifAvatar, TweenInfo.new(0.3), {ImageTransparency = 1}):Play()
-        task.wait(0.3)
-        NotificationFrame.Visible = false
-        currentNotifTask = nil
-    end)
-end
-NotifCloseBtn.MouseButton1Click:Connect(HideNotification)
-
-local ConfigButton = Instance.new("ImageButton")
-ConfigButton.Name = "ConfigButton"
-ConfigButton.Size = UDim2.new(0, 32, 0, 32)
-ConfigButton.Position = UDim2.new(1, -40, 0, 8)
-ConfigButton.BackgroundTransparency = 1
-ConfigButton.Image = ICONS.Config
-ConfigButton.ScaleType = Enum.ScaleType.Fit
-ConfigButton.ZIndex = 15
-ConfigButton.Parent = MainPanel
-
-local MessagesArea = Instance.new("ScrollingFrame")
-MessagesArea.Name = "MessagesArea"
-MessagesArea.Size = UDim2.new(1, -24, 1, -58)
-MessagesArea.Position = UDim2.new(0, 12, 0, 6)
-MessagesArea.BackgroundTransparency = 1
-MessagesArea.BorderSizePixel = 0
-MessagesArea.ScrollBarThickness = 0
-MessagesArea.ScrollBarImageTransparency = 1
-MessagesArea.CanvasSize = UDim2.new(0, 0, 0, 0)
-MessagesArea.ClipsDescendants = true
-MessagesArea.ScrollingDirection = Enum.ScrollingDirection.Y
-MessagesArea.Parent = MainPanel
-
-local MessagesLayout = Instance.new("UIListLayout")
-MessagesLayout.SortOrder = Enum.SortOrder.LayoutOrder
-MessagesLayout.Padding = UDim.new(0, 2)
-MessagesLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
-MessagesLayout.VerticalAlignment = Enum.VerticalAlignment.Top
-MessagesLayout.Parent = MessagesArea
-MessagesLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-    MessagesArea.CanvasSize = UDim2.new(0, 0, 0, MessagesLayout.AbsoluteContentSize.Y)
-end)
-
-local MessagesPadding = Instance.new("UIPadding")
-MessagesPadding.PaddingLeft = UDim.new(0, 2)
-MessagesPadding.PaddingRight = UDim.new(0, 48)
-MessagesPadding.PaddingTop = UDim.new(0, 0)
-MessagesPadding.PaddingBottom = UDim.new(0, 0)
-MessagesPadding.Parent = MessagesArea
-
-local InputContainer = Instance.new("Frame")
-InputContainer.Name = "InputContainer"
-InputContainer.Size = UDim2.new(1, -24, 0, 38)
-InputContainer.Position = UDim2.new(0, 12, 1, -48)
-InputContainer.BackgroundColor3 = COLORS.BlackInput
-InputContainer.BackgroundTransparency = 0.05
-InputContainer.BorderSizePixel = 0
-InputContainer.Parent = MainPanel
-Instance.new("UICorner", InputContainer).CornerRadius = UDim.new(0, 8)
-
-local ChatInput = Instance.new("TextBox")
-ChatInput.Name = "ChatInput"
-ChatInput.Size = UDim2.new(1, -40, 1, 0)
-ChatInput.Position = UDim2.new(0, 12, 0, 0)
-ChatInput.BackgroundTransparency = 1
-ChatInput.Text = ""
-ChatInput.PlaceholderText = "Clique aqui para digitar..."
-ChatInput.PlaceholderColor3 = COLORS.SubText
-ChatInput.TextColor3 = COLORS.White
-ChatInput.Font = Enum.Font.Arcade
-ChatInput.TextSize = 14
-ChatInput.TextXAlignment = Enum.TextXAlignment.Left
-ChatInput.RichText = false
-ChatInput.Parent = InputContainer
-
-local CancelPrivateBtn = Instance.new("ImageButton")
-CancelPrivateBtn.Name = "CancelPrivateBtn"
-CancelPrivateBtn.Size = UDim2.new(0, 20, 0, 20)
-CancelPrivateBtn.Position = UDim2.new(1, -30, 0.5, -10)
-CancelPrivateBtn.BackgroundTransparency = 1
-CancelPrivateBtn.Image = ICONS.ClosePV
-CancelPrivateBtn.ImageColor3 = COLORS.SubText
-CancelPrivateBtn.Visible = false
-CancelPrivateBtn.ZIndex = 10
-CancelPrivateBtn.Parent = InputContainer
-
-local function ShowBubble(username, message)
-    if mutedPlayers[username] then return end
-    local plr = Players:FindFirstChild(username)
-    if not plr then return end
-    local char = plr.Character
-    if not char then return end
-    local head = char:FindFirstChild("Head")
-    if not head then return end
-    pcall(function() ChatService:Chat(head, CleanInvisibleChars(message), Enum.ChatColor.White) end)
-end
-
-local function SetPrivateTarget(targetName)
-    currentPrivateTarget = targetName
-    if targetName then
-        ChatInput.PlaceholderText = "PRVT TO " .. targetName .. "..."
-        ChatInput.PlaceholderColor3 = COLORS.PrivatePink
-        CancelPrivateBtn.Visible = true
-    else
-        ChatInput.PlaceholderText = "Clique aqui para digitar..."
-        ChatInput.PlaceholderColor3 = COLORS.SubText
-        CancelPrivateBtn.Visible = false
-    end
-end
-CancelPrivateBtn.MouseButton1Click:Connect(function() SetPrivateTarget(nil) end)
-
-local function AppendMessage(senderName, displayName, text, isMe, isPrivate)
-    if mutedPlayers[senderName] and not isMe then return end
-    local finalText = NormalizeStandaloneSeconds(text)
-    local MsgLabel = Instance.new("TextLabel")
-    MsgLabel.Size = UDim2.new(1, 0, 0, 0)
-    MsgLabel.AutomaticSize = Enum.AutomaticSize.Y
-    MsgLabel.BackgroundTransparency = 1
-    MsgLabel.BorderSizePixel = 0
-    MsgLabel.RichText = true
-    MsgLabel.Font = Enum.Font.SourceSansBold
-    MsgLabel.TextSize = 16
-    MsgLabel.TextWrapped = true
-    MsgLabel.TextXAlignment = Enum.TextXAlignment.Left
-    MsgLabel.TextYAlignment = Enum.TextYAlignment.Top
-    MsgLabel.TextTransparency = 0
-    MsgLabel.TextStrokeTransparency = 1
-    MsgLabel.Parent = MessagesArea
-    local safeName = EscapeRichText(CleanInvisibleChars(displayName or senderName))
-    local safeMsg = EscapeRichText(finalText)
-    local nameColor = isMe and "rgb(80,220,120)" or "rgb(50,160,255)"
-    local prefix = ""
-    if isPrivate then
-        if isMe then prefix = string.format("<font color='rgb(255,100,200)'>[TO: %s]</font> ", safeName)
-        else prefix = "<font color='rgb(255,100,200)'>[PV]</font> " end
-    end
-    MsgLabel.Text = string.format("%s<font color='%s'>[%s]:</font> <font color='rgb(255,255,255)'>%s</font>", prefix, nameColor, safeName, safeMsg)
-
-    local ClickDetector = Instance.new("TextButton")
-    ClickDetector.Size = UDim2.new(1, 0, 1, 0)
-    ClickDetector.BackgroundTransparency = 1
-    ClickDetector.Text = ""
-    ClickDetector.ZIndex = 5
-    ClickDetector.Parent = MsgLabel
-    ClickDetector.MouseButton1Click:Connect(function()
-        if isMe and not isPrivate then return end
-        if ChatSettings.CopyText then
-            if setclipboard then setclipboard(finalText) elseif toclipboard then toclipboard(finalText) end
-        else
-            if not isMe then SetPrivateTarget(senderName) end
-        end
-    end)
-
-    if not messagesByUser[senderName] then messagesByUser[senderName] = {} end
-    table.insert(messagesByUser[senderName], MsgLabel)
-    task.defer(function()
-        if MessagesArea and MessagesArea.Parent then
-            MessagesArea.CanvasPosition = Vector2.new(0, MessagesArea.AbsoluteCanvasSize.Y)
-        end
-    end)
-end
-
--- ====== TRANSPORTE: SSE + FALLBACK ======
-local processedIds = {}
-local lastMessageTimestamp = 0
-local lastActivityTime = os.clock()
-local lastReceivedMsgTime = 0
-local running = true
-local sseActive = false
-local sseLastEventTime = 0
-
-UserInputService.InputBegan:Connect(function()
-    lastActivityTime = os.clock()
-end)
-
--- Cooldown de envio (anti-spam, 0 req extras)
-local SEND_COOLDOWN = 1.5
-local lastSendTime = 0
-local isOnCooldown = false
-local function CanSend()
-    if isOnCooldown then return false end
-    if os.clock() - lastSendTime < SEND_COOLDOWN then return false end
-    return true
-end
-local function StartSendCooldown()
-    isOnCooldown = true
-    lastSendTime = os.clock()
-    task.delay(SEND_COOLDOWN, function() isOnCooldown = false end)
-end
-
--- Fila de envio (agrupa em janela de 0.4s)
-local sendQueue = {}
-local sendScheduled = false
-local function FlushSendQueue()
-    if #sendQueue == 0 then sendScheduled = false; return end
-    local batch = sendQueue
-    sendQueue = {}
-    for _, p in ipairs(batch) do
-        local url = "https://rest.ably.io/channels/" .. ABLY_CHANNEL .. "/messages?clientId=" .. CLIENT_ID
-        AblyPost(url, HttpService:JSONEncode({ name = "chat", data = p }))
-    end
-    sendScheduled = false
-end
-local function QueueSendPayload(payloadTable)
-    table.insert(sendQueue, payloadTable)
-    if sendScheduled then return end
-    sendScheduled = true
-    task.delay(0.4, FlushSendQueue)
-end
-
-local function ProcessIncomingChat(data)
-    local cleanUsername = CleanInvisibleChars(data.username)
-    local cleanMessage = NormalizeStandaloneSeconds(data.message)
-    local cleanNickname = data.nickname and CleanInvisibleChars(data.nickname) or cleanUsername
-
-    local isMe = (cleanUsername == LocalPlayer.Name)
-    local isTargetingMe = (data.target == LocalPlayer.Name)
-    local isPrivate = (data.target ~= nil and data.target ~= "")
-
-    if isPrivate and not isTargetingMe and not isMe then return end
-    if not isMe and IsDuplicate(cleanUsername, cleanMessage) then return end
-    if mutedPlayers[cleanUsername] and not isMe then return end
-
-    lastReceivedMsgTime = os.clock()
-
-    if not isMe then
-        AppendMessage(cleanUsername, cleanNickname, cleanMessage, false, isPrivate)
-        ShowBubble(cleanUsername, cleanMessage)
-        if not MainPanel.Visible and ChatSettings.Notifications then
-            local plr = Players:FindFirstChild(cleanUsername)
-            local uid = plr and plr.UserId or 0
-            if uid == 0 then pcall(function() uid = Players:GetUserIdFromNameAsync(cleanUsername) end) end
-            ShowNotification(cleanNickname, cleanMessage, uid)
-        end
-    end
-end
-
-local function SendChatPayload(payloadTable)
-    QueueSendPayload(payloadTable)
-end
-
--- ========== SSE PARSER ==========
--- Ably SSE envia linhas: data: {"id":"...","name":"chat","data":{...},"timestamp":...}
-local function HandleSSEMessage(jsonLine)
-    if not jsonLine or jsonLine == "" then return end
-    if jsonLine == "[heartbeat]" or jsonLine:find("^%s*$") then return end
-    local ok, item = pcall(function() return HttpService:JSONDecode(jsonLine) end)
-    if not ok or type(item) ~= "table" then return end
-    -- Ably SSE: o campo "data" pode ser string JSON ou objeto
-    if item.id and not processedIds[item.id] then
-        processedIds[item.id] = true
-        if item.timestamp then
-            lastMessageTimestamp = math.max(lastMessageTimestamp, item.timestamp)
-        end
-        local d = item.data
-        if type(d) == "string" then
-            local ok2, dec = pcall(function() return HttpService:JSONDecode(d) end)
-            if ok2 then d = dec end
-        end
-        if item.name == "chat" and type(d) == "table" then
-            if d.serverId == CURRENT_SERVER_ID then
-                ProcessIncomingChat(d)
-            end
-        end
-    end
-end
-
-local function ParseSSEChunk(chunk, buffer)
-    -- SSE events separados por \n\n; linhas "data: xxx"
-    buffer = buffer or ""
-    buffer = buffer .. chunk
-    local events = {}
-    for block in buffer:gmatch("(.-)\r?\n\r?\n") do
-        table.insert(events, block)
-    end
-    local leftover = buffer:match("\r?\n\r?\n([^\r\n]*)$") or ""
-    return events, leftover
-end
-
--- Tenta SSE com leitura incremental (se executor suportar)
-local function TryStartSSE()
-    if not httpRequest then return false end
-    local url = "https://realtime.ably.io/sse?channel=" .. ABLY_CHANNEL .. "&v=1.2"
-    sseActive = true
-    sseLastEventTime = os.clock()
-
-    task.spawn(function()
-        local ok, err = pcall(function()
-            local res = httpRequest({
-                Url = url, Method = "GET",
-                Headers = {
-                    ["Authorization"] = AUTH_HEADER,
-                    ["Accept"] = "text/event-stream"
-                }
-            })
-            -- Se chegou aqui sem erro e sem retornar corpo (streaming), ou retornou corpo completo:
-            if res and (res.Body or res.body) and #(res.Body or res.body) > 0 then
-                -- Executor NÃO fez streaming real — recebeu tudo de uma vez.
-                -- Isso significa que SSE provavelmente não entrega em tempo real.
-                -- Vamos processar o que veio e desligar SSE (fallback polling).
-                local body = res.Body or res.body
-                local buffer = ""
-                local events
-                events, buffer = ParseSSEChunk(body, buffer)
-                for _, ev in ipairs(events) do
-                    local dataLine = ev:match("^data:%s*(.+)$")
-                    if dataLine then HandleSSEMessage(dataLine) end
-                end
-            end
-            -- Se retornar nil/sem corpo, provavelmente streaming contínuo; mantém sseActive
-        end)
-        if not ok then
-            -- Erro → fallback
-            warn("[SSE] falhou: " .. tostring(err))
-        end
-        sseActive = false -- se saiu do request, SSE não está mais ativo
-    end)
-
-    -- Watchdog: se em 8s não veio nenhum evento, considera que SSE não funciona
-    task.delay(8, function()
-        if sseActive and (os.clock() - sseLastEventTime) > 7 then
-            sseActive = false
-        end
-    end)
-
-    return true
-end
-
--- Polling (fallback adaptativo)
-local function PollAbly()
-    local url = "https://rest.ably.io/channels/" .. ABLY_CHANNEL ..
-                "/messages?limit=50&clientId=" .. CLIENT_ID
-    if lastMessageTimestamp > 0 then
-        url = url .. "&since=" .. tostring(lastMessageTimestamp)
-    end
-    local ok, res = AblyGet(url)
-    if not ok or not res then return end
-    local body = res.Body or res.body or ""
-    local code = res.StatusCode or res.status_code or 0
-    if code >= 400 then return end
-
-    local decodeOk, data = pcall(function() return HttpService:JSONDecode(body) end)
-    if not decodeOk or type(data) ~= "table" then return end
-    local messages = data.items or data
-
-    for _, item in ipairs(messages) do
-        if item.id and not processedIds[item.id] then
-            processedIds[item.id] = true
-            if item.timestamp then lastMessageTimestamp = math.max(lastMessageTimestamp, item.timestamp) end
-            local d = item.data
-            if type(d) == "string" then
-                local ok2, dec = pcall(function() return HttpService:JSONDecode(d) end)
-                if ok2 then d = dec end
-            end
-            if item.name == "chat" and type(d) == "table" then
-                if d.serverId == CURRENT_SERVER_ID then
-                    ProcessIncomingChat(d)
-                end
-            end
-        end
-    end
-end
-
-local function GetPollInterval()
-    local now = os.clock()
-    local idle = now - lastActivityTime
-    local sinceMsg = now - lastReceivedMsgTime
-    if not MainPanel.Visible and sinceMsg > 30 then
-        if idle > 60 then return 30 end
-        return 10
-    end
-    return 3
-end
-
-local function SendMessage()
-    if not string.match(ChatInput.Text, "%S") then return end
-    if string.lower(ChatInput.Text) == "/clear" then
-        for _, child in ipairs(MessagesArea:GetChildren()) do
-            if child:IsA("TextLabel") then child:Destroy() end
-        end
-        ChatInput.Text = ""
+local function ensurePreview(prop)
+    if previewStarted[prop] then return end
+    local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+    local req = remotes and remotes:FindFirstChild("PropEditable_Request")
+    if not req then
+        logDiag("PREVIEW", "PropEditable_Request NAO encontrado em ReplicatedStorage.Remotes")
         return
     end
-    if not CanSend() then ChatInput.Text = ""; return end
-
-    local messageToSend = NormalizeStandaloneSeconds(ChatInput.Text)
-    local payload = {
-        username = LocalPlayer.Name,
-        nickname = LocalPlayer.DisplayName,
-        message = messageToSend,
-        serverId = CURRENT_SERVER_ID,
-        target = currentPrivateTarget
-    }
-    StartSendCooldown()
-    SendChatPayload(payload)
-    AppendMessage(LocalPlayer.Name, LocalPlayer.DisplayName, messageToSend, true, currentPrivateTarget ~= nil)
-    ShowBubble(LocalPlayer.Name, messageToSend)
-    ChatInput.Text = ""
-end
-
-ChatInput.FocusLost:Connect(function(enter) if enter then SendMessage() end end)
-
--- ====== CONFIG PANEL ======
-local ConfigPanel = Instance.new("Frame")
-ConfigPanel.Name = "ConfigPanel"
-ConfigPanel.Size = UDim2.new(1, -36, 1, -110)
-ConfigPanel.Position = UDim2.new(0, 18, 0, 46)
-ConfigPanel.BackgroundColor3 = COLORS.CardDark
-ConfigPanel.BackgroundTransparency = 0.12
-ConfigPanel.Visible = false
-ConfigPanel.ZIndex = 10
-ConfigPanel.Parent = MainPanel
-Instance.new("UICorner", ConfigPanel).CornerRadius = UDim.new(0, 10)
-
-local ConfigStroke = Instance.new("UIStroke", ConfigPanel)
-ConfigStroke.Color = COLORS.White
-ConfigStroke.Thickness = 1.2
-ConfigStroke.Transparency = 0.25
-ConfigStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-
-local HeaderFrame = Instance.new("Frame")
-HeaderFrame.Size = UDim2.new(1, 0, 0, 44)
-HeaderFrame.BackgroundTransparency = 1
-HeaderFrame.ZIndex = 11
-HeaderFrame.Parent = ConfigPanel
-
-local SunIcon = Instance.new("ImageLabel")
-SunIcon.Size = UDim2.new(0, 28, 0, 28)
-SunIcon.Position = UDim2.new(0, 16, 0.5, -14)
-SunIcon.BackgroundTransparency = 1
-SunIcon.Image = ICONS.SunHeader
-SunIcon.ScaleType = Enum.ScaleType.Fit
-SunIcon.ZIndex = 12
-SunIcon.Parent = HeaderFrame
-
-local HeaderTitle = Instance.new("TextLabel")
-HeaderTitle.Size = UDim2.new(1, -60, 1, 0)
-HeaderTitle.Position = UDim2.new(0, 56, 0, 0)
-HeaderTitle.BackgroundTransparency = 1
-HeaderTitle.Text = "PAINEL DO SCRIPT"
-HeaderTitle.TextColor3 = COLORS.White
-HeaderTitle.Font = Enum.Font.Arcade
-HeaderTitle.TextSize = 16
-HeaderTitle.TextXAlignment = Enum.TextXAlignment.Left
-HeaderTitle.ZIndex = 12
-HeaderTitle.Parent = HeaderFrame
-
-local HeaderDivider = Instance.new("Frame")
-HeaderDivider.Size = UDim2.new(1, -24, 0, 1)
-HeaderDivider.Position = UDim2.new(0, 12, 1, -1)
-HeaderDivider.BackgroundColor3 = COLORS.BorderDim
-HeaderDivider.BackgroundTransparency = 0.45
-HeaderDivider.BorderSizePixel = 0
-HeaderDivider.ZIndex = 12
-HeaderDivider.Parent = HeaderFrame
-
-local OptionsList = Instance.new("ScrollingFrame")
-OptionsList.Size = UDim2.new(1, -8, 1, -48)
-OptionsList.Position = UDim2.new(0, 4, 0, 46)
-OptionsList.BackgroundTransparency = 1
-OptionsList.BorderSizePixel = 0
-OptionsList.ScrollBarThickness = 3
-OptionsList.ScrollBarImageColor3 = COLORS.White
-OptionsList.ScrollBarImageTransparency = 0.4
-OptionsList.CanvasSize = UDim2.new(0, 0, 0, 0)
-OptionsList.AutomaticCanvasSize = Enum.AutomaticSize.Y
-OptionsList.ZIndex = 11
-OptionsList.Parent = ConfigPanel
-
-local OptionsLayout = Instance.new("UIListLayout")
-OptionsLayout.SortOrder = Enum.SortOrder.LayoutOrder
-OptionsLayout.Parent = OptionsList
-
-local function CreateOptionRow(order, iconId, titleText, descText, hasDivider)
-    local Row = Instance.new("Frame")
-    Row.LayoutOrder = order
-    Row.Size = UDim2.new(1, 0, 0, 54)
-    Row.BackgroundTransparency = 1
-    Row.ZIndex = 12
-    Row.Parent = OptionsList
-    local IconImg = Instance.new("ImageLabel")
-    IconImg.Size = UDim2.new(0, 26, 0, 26)
-    IconImg.Position = UDim2.new(0, 14, 0.5, -13)
-    IconImg.BackgroundTransparency = 1
-    IconImg.Image = iconId
-    IconImg.ScaleType = Enum.ScaleType.Fit
-    IconImg.ZIndex = 14
-    IconImg.Parent = Row
-    local TitleLabel = Instance.new("TextLabel")
-    TitleLabel.Size = UDim2.new(1, -185, 0, 18)
-    TitleLabel.Position = UDim2.new(0, 50, 0, 10)
-    TitleLabel.BackgroundTransparency = 1
-    TitleLabel.Text = titleText
-    TitleLabel.TextColor3 = COLORS.White
-    TitleLabel.Font = Enum.Font.GothamBold
-    TitleLabel.TextSize = 13
-    TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
-    TitleLabel.ZIndex = 13
-    TitleLabel.Parent = Row
-    local DescLabel = Instance.new("TextLabel")
-    DescLabel.Size = UDim2.new(1, -185, 0, 16)
-    DescLabel.Position = UDim2.new(0, 50, 0, 28)
-    DescLabel.BackgroundTransparency = 1
-    DescLabel.Text = descText
-    DescLabel.TextColor3 = COLORS.SubText
-    DescLabel.Font = Enum.Font.Gotham
-    DescLabel.TextSize = 10
-    DescLabel.TextXAlignment = Enum.TextXAlignment.Left
-    DescLabel.TextTruncate = Enum.TextTruncate.AtEnd
-    DescLabel.ZIndex = 13
-    DescLabel.Parent = Row
-    if hasDivider then
-        local Line = Instance.new("Frame")
-        Line.Size = UDim2.new(1, -24, 0, 1)
-        Line.Position = UDim2.new(0, 12, 1, -1)
-        Line.BackgroundColor3 = COLORS.BorderDim
-        Line.BackgroundTransparency = 0.55
-        Line.BorderSizePixel = 0
-        Line.ZIndex = 13
-        Line.Parent = Row
+    local ok, err = pcall(function() req:InvokeServer("BeginPreview", prop) end)
+    if not ok then
+        logDiag("PREVIEW", "BeginPreview FALHOU: " .. tostring(err) .. " | prop=" .. (prop and prop:GetFullName() or "nil"))
     end
-    return Row
+    previewStarted[prop] = true
 end
 
-local function AddToggleControl(row, defaultState, callback)
-    local state = defaultState or false
-    local StatusLabel = Instance.new("TextLabel")
-    StatusLabel.Size = UDim2.new(0, 62, 0, 22)
-    StatusLabel.Position = UDim2.new(1, -72, 0.5, -11)
-    StatusLabel.BackgroundTransparency = 1
-    StatusLabel.Text = state and "Ativado" or "Desativado"
-    StatusLabel.TextColor3 = state and COLORS.White or COLORS.SubText
-    StatusLabel.Font = Enum.Font.Gotham
-    StatusLabel.TextSize = 10
-    StatusLabel.TextXAlignment = Enum.TextXAlignment.Left
-    StatusLabel.ZIndex = 13
-    StatusLabel.Parent = row
-    local SwitchBg = Instance.new("TextButton")
-    SwitchBg.Size = UDim2.new(0, 44, 0, 22)
-    SwitchBg.Position = UDim2.new(1, -122, 0.5, -11)
-    SwitchBg.BackgroundColor3 = state and COLORS.ToggleOnBg or COLORS.ToggleOffBg
-    SwitchBg.BorderSizePixel = 0
-    SwitchBg.AutoButtonColor = false
-    SwitchBg.Text = ""
-    SwitchBg.ZIndex = 13
-    SwitchBg.Parent = row
-    Instance.new("UICorner", SwitchBg).CornerRadius = UDim.new(1, 0)
-    local Knob = Instance.new("Frame")
-    Knob.Size = UDim2.new(0, 16, 0, 16)
-    Knob.Position = state and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8)
-    Knob.BackgroundColor3 = state and COLORS.ToggleKnobOn or COLORS.ToggleKnobOff
-    Knob.BorderSizePixel = 0
-    Knob.ZIndex = 14
-    Knob.Parent = SwitchBg
-    Instance.new("UICorner", Knob).CornerRadius = UDim.new(1, 0)
-    SwitchBg.MouseButton1Click:Connect(function()
-        state = not state
-        StatusLabel.Text = state and "Ativado" or "Desativado"
-        StatusLabel.TextColor3 = state and COLORS.White or COLORS.SubText
-        local tweenInfo = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-        TweenService:Create(SwitchBg, tweenInfo, { BackgroundColor3 = state and COLORS.ToggleOnBg or COLORS.ToggleOffBg }):Play()
-        TweenService:Create(Knob, tweenInfo, {
-            Position = state and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8),
-            BackgroundColor3 = state and COLORS.ToggleKnobOn or COLORS.ToggleKnobOff
-        }):Play()
-        if callback then callback(state) end
+local function sendPropCFrame(prop, remote, targetCF)
+    local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+    local req = remotes and remotes:FindFirstChild("PropEditable_Request")
+
+    if req then
+        ensurePreview(prop)
+        local cfStr = cframeToString(targetCF)
+        local ok, err = pcall(function()
+            req:InvokeServer("SetCurrentCFrame", prop, cfStr)
+        end)
+        if not ok then
+            logDiag("SEND", "PropEditable_Request FALHOU: " .. tostring(err) .. " | prop=" .. (prop and prop:GetFullName() or "nil"))
+        end
+    elseif remote then
+        local ok, err = pcall(function() remote:InvokeServer(targetCF) end)
+        if not ok then
+            logDiag("SEND", "remote antigo FALHOU: " .. tostring(err))
+        end
+    else
+        logDiag("SEND", "Sem remote e sem PropEditable_Request | prop=" .. (prop and prop:GetFullName() or "nil"))
+    end
+end
+
+-- ============================================================
+-- Coleta de props (com WARNs detalhados)
+-- ============================================================
+
+local function getOrganizedProps()
+    local rawProps = {}
+    local hasWorkspaceCom = workspace:FindFirstChild("WorkspaceCom") ~= nil
+    local searchRoot = hasWorkspaceCom and workspace.WorkspaceCom or workspace
+
+    logDiag("COLETA", string.format("WorkspaceCom existe? %s | buscando em: %s",
+        tostring(hasWorkspaceCom), searchRoot:GetFullName()))
+
+    -- Contadores para diagnóstico
+    local countNomePlayer = 0
+    local countComRemote = 0
+    local countModelComPrimary = 0
+
+    for _, obj in ipairs(searchRoot:GetDescendants()) do
+        if obj:IsA("Model") or obj:IsA("Folder") or obj:IsA("BasePart") then
+            if obj.Name:find(LocalPlayer.Name, 1, true) then
+                countNomePlayer = countNomePlayer + 1
+                local hasRemote = obj:FindFirstChild("SetCurrentCFrame") ~= nil
+                local isPropModel = obj:IsA("Model") and obj.PrimaryPart ~= nil
+                if hasRemote then countComRemote = countComRemote + 1 end
+                if isPropModel then countModelComPrimary = countModelComPrimary + 1 end
+
+                if hasRemote or isPropModel then
+                    table.insert(rawProps, obj)
+                end
+            end
+        end
+    end
+
+    logDiag("COLETA", string.format(
+        "Em %s: nomePlayer=%d | comRemote=%d | ModelComPrimary=%d | aceitos=%d",
+        searchRoot:GetFullName(), countNomePlayer, countComRemote, countModelComPrimary, #rawProps
+    ))
+
+    -- Fallback: busca em workspace inteiro se não achou em WorkspaceCom
+    if #rawProps < TOTAL_PROPS and hasWorkspaceCom then
+        logDiag("COLETA", "Poucos props em WorkspaceCom, tentando workspace inteiro...")
+        for _, obj in ipairs(workspace:GetDescendants()) do
+            if (obj:IsA("Model") or obj:IsA("Folder") or obj:IsA("BasePart"))
+               and obj.Name:find(LocalPlayer.Name, 1, true) then
+                local hasRemote = obj:FindFirstChild("SetCurrentCFrame") ~= nil
+                local isPropModel = obj:IsA("Model") and obj.PrimaryPart ~= nil
+                if hasRemote or isPropModel then
+                    table.insert(rawProps, obj)
+                end
+            end
+        end
+        logDiag("COLETA", string.format("Apos fallback workspace: %d props", #rawProps))
+    end
+
+    if #rawProps < TOTAL_PROPS then
+        logDiag("COLETA", string.format("INSUFICIENTE: %d/%d props", #rawProps, TOTAL_PROPS))
+        return nil
+    end
+
+    table.sort(rawProps, function(a, b)
+        return a:GetDebugId() < b:GetDebugId()
     end)
+
+    local organized = {}
+    for i = 1, TOTAL_PROPS do
+        organized[i] = {
+            prop = rawProps[i],
+            remote = rawProps[i]:FindFirstChild("SetCurrentCFrame")
+        }
+    end
+
+    logDiag("COLETA", "Organizado com sucesso. Primeiro prop: " .. rawProps[1]:GetFullName())
+    return organized
 end
 
-local DiscordRow = CreateOptionRow(0, ICONS.Discord, "Discord", "Receba o link do nosso servidor do Discord.", true)
-local DiscordActionBtn = Instance.new("TextButton")
-DiscordActionBtn.Size = UDim2.new(0, 96, 0, 28)
-DiscordActionBtn.Position = UDim2.new(1, -110, 0.5, -14)
-DiscordActionBtn.BackgroundColor3 = COLORS.PanelBlack
-DiscordActionBtn.BackgroundTransparency = 0.35
-DiscordActionBtn.Text = "RECEBER LINK"
-DiscordActionBtn.TextColor3 = COLORS.White
-DiscordActionBtn.Font = Enum.Font.GothamBold
-DiscordActionBtn.TextSize = 10
-DiscordActionBtn.ZIndex = 13
-DiscordActionBtn.Parent = DiscordRow
-Instance.new("UICorner", DiscordActionBtn).CornerRadius = UDim.new(0, 6)
-local DiscordStroke = Instance.new("UIStroke", DiscordActionBtn)
-DiscordStroke.Color = COLORS.White
-DiscordStroke.Thickness = 1.2
-DiscordStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-DiscordActionBtn.MouseButton1Click:Connect(function()
-    if setclipboard then pcall(function() setclipboard(DISCORD_LINK) end)
-    elseif toclipboard then pcall(function() toclipboard(DISCORD_LINK) end) end
-    if ClipboardSet then pcall(function() ClipboardSet(DISCORD_LINK) end) end
-end)
+local function stopRobot()
+    roboAtivo = false
+    roboPausado = false
+    limitePecasAtivas = 0
+    frozenPositions = {}
+    previewStarted = {}
+    if loopThread then
+        loopThread:Disconnect()
+        loopThread = nil
+    end
+end
 
-local CloseRow = CreateOptionRow(1, ICONS.PowerOff, "Fechar Completamente", "Encerra o script e remove a interface.", true)
-local CloseActionBtn = Instance.new("TextButton")
-CloseActionBtn.Size = UDim2.new(0, 96, 0, 28)
-CloseActionBtn.Position = UDim2.new(1, -110, 0.5, -14)
-CloseActionBtn.BackgroundColor3 = COLORS.PanelBlack
-CloseActionBtn.BackgroundTransparency = 0.35
-CloseActionBtn.Text = "FECHAR"
-CloseActionBtn.TextColor3 = COLORS.White
-CloseActionBtn.Font = Enum.Font.GothamBold
-CloseActionBtn.TextSize = 11
-CloseActionBtn.ZIndex = 13
-CloseActionBtn.Parent = CloseRow
-Instance.new("UICorner", CloseActionBtn).CornerRadius = UDim.new(0, 6)
-local CloseStroke = Instance.new("UIStroke", CloseActionBtn)
-CloseStroke.Color = COLORS.White
-CloseStroke.Thickness = 1.2
-CloseStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-CloseActionBtn.MouseButton1Click:Connect(function()
-    running = false
+-- ============================================================
+-- UI
+-- ============================================================
+
+local function Create(className, parent, properties, corner, stroke)
+    local obj = Instance.new(className)
+    for k, v in pairs(properties) do obj[k] = v end
+    if corner then Instance.new("UICorner", obj).CornerRadius = UDim.new(0, corner) end
+    if stroke then
+        local str = Instance.new("UIStroke", obj)
+        for k, v in pairs(stroke) do str[k] = v end
+    end
+    if parent then obj.Parent = parent end
+    return obj
+end
+
+local ScreenGui = Create("ScreenGui", LocalPlayer:WaitForChild("PlayerGui"), {
+    Name = "PropSpawner_RobotUI", ResetOnSpawn = false,
+    ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+})
+
+local MainFrame = Create("Frame", ScreenGui, {
+    Name = "MainFrame", Size = UDim2.new(0, 240, 0, 48),
+    Position = UDim2.new(0.5, -120, 0.35, 0),
+    BackgroundColor3 = Color3.fromRGB(0, 0, 0), BorderSizePixel = 0,
+    ClipsDescendants = true, Active = true
+}, 0, { Color = Color3.fromRGB(255, 255, 255), Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+
+local HeaderFrame = Create("Frame", MainFrame, {
+    Name = "HeaderFrame", Size = UDim2.new(1, -45, 0, 48),
+    Position = UDim2.new(0, 0, 0, 0), BackgroundTransparency = 1, Active = true
+})
+
+Create("ImageLabel", HeaderFrame, {
+    Size = UDim2.new(0, 30, 0, 30), Position = UDim2.new(0, 8, 0, 9),
+    BackgroundTransparency = 1, Image = "rbxassetid://107617915493772",
+    ImageColor3 = Color3.fromRGB(255, 255, 255), Active = false
+})
+
+Create("Frame", HeaderFrame, {
+    Size = UDim2.new(0, 2, 0, 30), Position = UDim2.new(0, 44, 0, 9),
+    BackgroundColor3 = Color3.fromRGB(255, 255, 255), BorderSizePixel = 0, Active = false
+})
+
+Create("TextLabel", HeaderFrame, {
+    Size = UDim2.new(1, -52, 0, 20), Position = UDim2.new(0, 52, 0, 6),
+    BackgroundTransparency = 1, Text = "Invoker Structure",
+    TextColor3 = Color3.fromRGB(255, 255, 255), Font = FONTE_PROJETO,
+    TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, Active = false
+})
+
+Create("TextLabel", HeaderFrame, {
+    Size = UDim2.new(1, -52, 0, 16), Position = UDim2.new(0, 52, 0, 24),
+    BackgroundTransparency = 1, Text = "Prop | SPWN",
+    TextColor3 = Color3.fromRGB(255, 255, 255), Font = FONTE_PROJETO,
+    TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, Active = false
+})
+
+local CloseButton = Create("ImageButton", MainFrame, {
+    Name = "CloseButton", Size = UDim2.new(0, 30, 0, 30),
+    Position = UDim2.new(1, -38, 0, 9), BackgroundTransparency = 1,
+    Image = "rbxassetid://78774633521849", ZIndex = 5
+})
+
+CloseButton.MouseButton1Click:Connect(function()
+    stopRobot()
     ScreenGui:Destroy()
 end)
 
-local NotifRow = CreateOptionRow(2, ICONS.Bell, "NOTIFICATION", "Ative ou desative as notificações.", true)
-AddToggleControl(NotifRow, ChatSettings.Notifications, function(isEnabled) ChatSettings.Notifications = isEnabled end)
+local ContentFrame = Create("Frame", MainFrame, {
+    Name = "ContentFrame", Size = UDim2.new(1, -16, 0, 145),
+    Position = UDim2.new(0, 8, 0, 52),
+    BackgroundColor3 = Color3.fromRGB(0, 0, 0), BorderSizePixel = 0
+}, 0, { Color = Color3.fromRGB(255, 255, 255), Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
 
-local CopyRow = CreateOptionRow(3, ICONS.CopyText, "COPY TEXT", "Permite copiar textos e mensagens.", true)
-AddToggleControl(CopyRow, ChatSettings.CopyText, function(isEnabled) ChatSettings.CopyText = isEnabled end)
+Create("ImageLabel", ContentFrame, {
+    Size = UDim2.new(0, 110, 0, 110), Position = UDim2.new(0.5, -55, 0.5, -55),
+    BackgroundTransparency = 1, Image = "rbxassetid://107617915493772",
+    ImageTransparency = 0.65
+})
 
-local FreezeRow = CreateOptionRow(4, ICONS.Freeze, "FREEZE", "Trava o arraste da interface e do botão externo.", false)
-AddToggleControl(FreezeRow, ChatSettings.FreezeChat, function(isEnabled) ChatSettings.FreezeChat = isEnabled end)
+local BtnSummon = Create("TextButton", ContentFrame, {
+    Name = "BtnSummon", Size = UDim2.new(0, 150, 0, 38),
+    Position = UDim2.new(0, 8, 0, 10),
+    BackgroundColor3 = Color3.fromRGB(0, 0, 0), Text = "SUMMON ROBOT",
+    TextColor3 = Color3.fromRGB(255, 255, 255), Font = FONTE_PROJETO,
+    TextSize = 11, TextScaled = true
+}, 0, { Color = Color3.fromRGB(255, 255, 255), Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
 
-local toggleBtnPressed = false
-ToggleButton.InputBegan:Connect(function(input)
+local BtnPause = Create("ImageButton", ContentFrame, {
+    Name = "BtnPause", Size = UDim2.new(0, 38, 0, 38),
+    Position = UDim2.new(0, 168, 0, 10), BackgroundTransparency = 1,
+    BorderSizePixel = 0, Image = ID_PLAY, ImageTransparency = 0.7, Visible = true
+})
+
+local pauseLiberado = false
+local function resetPauseBtn()
+    pauseLiberado = false
+    BtnPause.ImageTransparency = 0.7
+    BtnPause.Image = ID_PLAY
+end
+
+local dragging, dragInput, dragStart, startPos, moved, abaAberta = false, nil, nil, nil, false, false
+local tweenInfo = TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+
+HeaderFrame.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        toggleBtnPressed = true
+        dragging, moved = true, false
+        dragStart, startPos = input.Position, MainFrame.Position
+        local connection
+        connection = input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+                connection:Disconnect()
+                if not moved then
+                    abaAberta = not abaAberta
+                    local targetSize = abaAberta and UDim2.new(0, 240, 0, 210) or UDim2.new(0, 240, 0, 48)
+                    TweenService:Create(MainFrame, tweenInfo, { Size = targetSize }):Play()
+                end
+            end
+        end)
     end
 end)
-UserInputService.InputEnded:Connect(function(input)
-    if (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
-        if toggleBtnPressed then
-            toggleBtnPressed = false
-            local mousePos = input.Position
-            local btnPos = ToggleButton.AbsolutePosition
-            local btnSize = ToggleButton.AbsoluteSize
-            if mousePos.X >= btnPos.X and mousePos.X <= btnPos.X + btnSize.X and
-               mousePos.Y >= btnPos.Y and mousePos.Y <= btnPos.Y + btnSize.Y then
-                MainPanel.Visible = not MainPanel.Visible
-                if MainPanel.Visible then HideNotification() end
+
+HeaderFrame.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        dragInput = input
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if input == dragInput and dragging then
+        local delta = input.Position - dragStart
+        if math.abs(delta.X) > 5 or math.abs(delta.Y) > 5 then moved = true end
+        MainFrame.Position = UDim2.new(
+            startPos.X.Scale, startPos.X.Offset + delta.X,
+            startPos.Y.Scale, startPos.Y.Offset + delta.Y
+        )
+    end
+end)
+
+-- ============================================================
+-- Robô (com WARNs)
+-- ============================================================
+
+local function startRobot(btnSummonRef)
+    stopRobot()
+    resetPauseBtn()
+
+    logDiag("START", "Iniciando startRobot...")
+
+    local propRemotes = nil
+    for tentativa = 1, 10 do
+        propRemotes = getOrganizedProps()
+        logDiag("START", string.format("Tentativa %d/10: propRemotes=%s count=%d",
+            tentativa, tostring(propRemotes ~= nil), propRemotes and #propRemotes or 0))
+        if propRemotes and #propRemotes >= TOTAL_PROPS then break end
+        task.wait(0.3)
+    end
+
+    if not propRemotes or #propRemotes < TOTAL_PROPS then
+        logDiag("START", "FALHOU: props insuficientes")
+        if btnSummonRef then
+            btnSummonRef.Text = "ERRO PROPS (RETRY)"
+            task.wait(2)
+            btnSummonRef.Text = "SUMMON ROBOT"
+            btnSummonRef.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+        end
+        return false
+    end
+
+    roboAtivo = true
+    roboPausado = false
+    lastSend = 0
+    limitePecasAtivas = 1
+
+    local warnedFirstLoop = false
+
+    loopThread = RunService.PostSimulation:Connect(function()
+        if not roboAtivo then
+            if loopThread then loopThread:Disconnect() end
+            return
+        end
+
+        local currentTime = os.clock()
+        if currentTime - lastSend < SEND_INTERVAL then return end
+        lastSend = currentTime
+
+        local char = LocalPlayer.Character
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        if not hrp then return end
+
+        local robotBaseCF = hrp.CFrame * CFrame.new(0, ALTURA_OFF, DISTANCIA_ATRAS)
+
+        for i = 1, limitePecasAtivas do
+            local entry = propRemotes[i]
+            local layout = EstrelaLayout[i]
+            if entry and layout then
+                local targetCF = robotBaseCF * layout.CFrameToPlayer
+                if not roboPausado then
+                    frozenPositions[i] = targetCF
+                end
+                local cfToSend = roboPausado and frozenPositions[i] or targetCF
+                if cfToSend then
+                    if not warnedFirstLoop and i == 1 then
+                        warnedFirstLoop = true
+                        logDiag("LOOP", string.format(
+                            "Primeiro envio: i=%d prop=%s remote=%s cf=%s",
+                            i,
+                            entry.prop and entry.prop:GetFullName() or "nil",
+                            tostring(entry.remote ~= nil),
+                            tostring(cfToSend)
+                        ))
+                    end
+                    task.spawn(function()
+                        sendPropCFrame(entry.prop, entry.remote, cfToSend)
+                    end)
+                end
+            else
+                if not warnedFirstLoop and i == 1 then
+                    warnedFirstLoop = true
+                    logDiag("LOOP", string.format(
+                        "PRIMEIRO ITEM INVALIDO: entry=%s layout=%s",
+                        tostring(entry), tostring(layout)
+                    ))
+                end
             end
         end
-    end
-end)
+    end)
 
-ConfigButton.MouseButton1Click:Connect(function()
-    ConfigPanel.Visible = not ConfigPanel.Visible
-end)
-
--- ====== LOOP PRINCIPAL: tenta SSE, fallback para Adaptive Polling ======
-task.spawn(function()
-    -- Tenta iniciar SSE
-    TryStartSSE()
-    task.wait(3)
-
-    -- Enquanto SSE estiver ativo, NÃO faz polling (0 req!)
-    -- Se SSE cair (sseActive=false), volta ao polling adaptativo.
-    while running do
-        if not sseActive then
-            local interval = GetPollInterval()
-            PollAbly()
-            task.wait(interval)
-        else
-            -- SSE ativo: só espera, sem gastar requisição
-            task.wait(1)
+    task.spawn(function()
+        for i = 1, TOTAL_PROPS do
+            if not roboAtivo then break end
+            limitePecasAtivas = i
+            if btnSummonRef then
+                btnSummonRef.Text = string.format("ASSEMBLING (%d/%d)", i, TOTAL_PROPS)
+            end
+            task.wait(TEMPO_MONTAGEM_POR_PECA)
         end
+
+        if roboAtivo and btnSummonRef then
+            btnSummonRef.Text = "FINALIZADO (DESMONTAR)"
+            btnSummonRef.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+            pauseLiberado = true
+            BtnPause.ImageTransparency = 0
+            BtnPause.Image = ID_PAUSE
+            logDiag("START", "Montagem concluida, pause liberado")
+        end
+    end)
+
+    return true
+end
+
+BtnPause.MouseButton1Click:Connect(function()
+    if not roboAtivo or not pauseLiberado then return end
+    roboPausado = not roboPausado
+    BtnPause.Image = roboPausado and ID_PLAY or ID_PAUSE
+end)
+
+-- ============================================================
+-- Invocação
+-- ============================================================
+
+local function SetActivePropType(propName, category, color)
+    category = category or "Building"
+    local telemetryRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("TelemetryClientInteraction")
+    local clearToolsRemote = ReplicatedStorage:WaitForChild("RE"):WaitForChild("1Clea1rTool1s")
+
+    telemetryRemote:FireServer("filterClick", {["name"] = category, ["itemType"] = "Props"})
+    task.wait(0.05)
+    telemetryRemote:FireServer("filterClick", {["name"] = propName, ["itemType"] = "Props"})
+    task.wait(0.05)
+    clearToolsRemote:FireServer("RequestingPropName", propName, category)
+    if color then
+        pcall(function()
+            telemetryRemote:FireServer("filterClick", {
+                ["name"] = propName, ["itemType"] = "Props", ["color"] = color
+            })
+        end)
     end
+    task.wait(0.1)
+end
+
+BtnSummon.MouseButton1Click:Connect(function()
+    if roboAtivo then
+        stopRobot()
+        resetPauseBtn()
+        BtnSummon.Text = "SUMMON ROBOT"
+        BtnSummon.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+        return
+    end
+
+    task.spawn(function()
+        resetPauseBtn()
+        BtnSummon.Text = "EQUIPANDO..."
+        BtnSummon.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+
+        local args1 = {"PickingTools", "PropMaker"}
+        ReplicatedStorage:WaitForChild("RE"):WaitForChild("1Too1l"):InvokeServer(unpack(args1))
+        task.wait(0.3)
+
+        local backpack = LocalPlayer:WaitForChild("Backpack")
+        local propMakerTool = backpack:FindFirstChild("PropMaker")
+        if propMakerTool then
+            propMakerTool.Parent = LocalPlayer.Character
+            task.wait(0.2)
+        else
+            propMakerTool = LocalPlayer.Character:FindFirstChild("PropMaker")
+            if not propMakerTool then
+                BtnSummon.Text = "ERRO: TOOL N/A"
+                task.wait(2)
+                BtnSummon.Text = "SUMMON ROBOT"
+                return
+            end
+        end
+
+        local toolPropMake = propMakerTool:WaitForChild("Tool_PropMake", 5)
+        if not toolPropMake then
+            BtnSummon.Text = "ERRO: REMOTE N/A"
+            task.wait(2)
+            BtnSummon.Text = "SUMMON ROBOT"
+            return
+        end
+
+        local target_base = workspace:FindFirstChild("Baseplate") or workspace.Terrain
+        local character = LocalPlayer.Character
+        local hrp = character and character:FindFirstChild("HumanoidRootPart")
+        if not hrp then return end
+
+        local basePos = hrp.Position + Vector3.new(0, -3, 0)
+
+        logDiag("INVOKE", "Iniciando invocacao dos " .. TOTAL_PROPS .. " props")
+
+        for i, layout in ipairs(EstrelaLayout) do
+            BtnSummon.Text = string.format("PROP %d/%d", i, TOTAL_PROPS)
+            SetActivePropType(layout.PropId, layout.Categoria, layout.Color)
+            task.wait(0.2)
+
+            local spawnPos = basePos + layout.CFrameToPlayer.Position
+
+            local ok, err = pcall(function()
+                toolPropMake:FireServer(target_base, spawnPos)
+            end)
+            if not ok then
+                logDiag("INVOKE", string.format("FALHA prop %d (%s): %s", i, layout.PropId, tostring(err)))
+            end
+
+            task.wait(1.0)
+        end
+
+        logDiag("INVOKE", "Invocacao concluida. Aguardando 0.5s antes de startRobot...")
+        BtnSummon.Text = "ASSEMBLING..."
+        task.wait(0.5)
+        BtnSummon.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+
+        local sucesso = startRobot(BtnSummon)
+        if not sucesso then
+            BtnSummon.Text = "SUMMON ROBOT"
+            BtnSummon.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+            resetPauseBtn()
+        end
+    end)
 end)
