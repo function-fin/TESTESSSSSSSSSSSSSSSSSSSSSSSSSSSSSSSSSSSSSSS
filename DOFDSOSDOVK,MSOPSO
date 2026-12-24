@@ -6,10 +6,8 @@ local LocalPlayer = Players.LocalPlayer
 
 local FONTE_PROJETO = Enum.Font.Arcade
 
--- Variável interna para armazenar o código pronto e protegido
 local scriptExecucaoPronto = nil
 
--- Função Auxiliar para Criação de Elementos
 local function Create(className, parent, properties, cornerRadius, strokeProps)
     local obj = Instance.new(className)
     for k, v in pairs(properties) do obj[k] = v end
@@ -27,7 +25,6 @@ local function Create(className, parent, properties, cornerRadius, strokeProps)
     return obj
 end
 
--- Sistema de Arrasto Robusto
 local function MakeDraggable(guiObj)
     local dragging = false
     local dragInput = nil
@@ -67,35 +64,30 @@ local function MakeDraggable(guiObj)
     end)
 end
 
--- ScreenGui Principal
 local ScreenGui = Create("ScreenGui", LocalPlayer:WaitForChild("PlayerGui"), {
     Name = "MontadorStructures_UI",
     ResetOnSpawn = false,
     ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 })
 
--- [SPWN] Atributos de identificação persistente
 ScreenGui:SetAttribute("SPWN_ManagedScriptID", "MontadorScript")
 ScreenGui:SetAttribute("SPWN_ManagedScriptName", "Assembly Automation Tool")
 ScreenGui:SetAttribute("SPWN_ManagedScriptCategory", "Assembly Automation Tool")
 
--- [FIX UISCALE] Aumenta a UI no PC (1.9x) e mantém padrão no mobile (1.0x)
 local UiScale = Instance.new("UIScale", ScreenGui)
 UiScale.Name = "SPWN_UIScale"
 
 local function UpdateUIScale()
     if not UserInputService.TouchEnabled then
-        UiScale.Scale = 1.9 -- 90% maior no PC
+        UiScale.Scale = 1.9
     else
-        UiScale.Scale = 1.0 -- Tamanho padrão no mobile
+        UiScale.Scale = 1.0
     end
 end
 
 UpdateUIScale()
 UserInputService.LastInputTypeChanged:Connect(UpdateUIScale)
--- [FIX UISCALE fim]
 
--- [SPWN] Botão flutuante renomeado para OpenToggleButton (o Manager atua nele)
 local ToggleButton = Create("ImageButton", ScreenGui, {
     Name = "OpenToggleButton",
     Size = UDim2.new(0, 68, 0, 68),
@@ -106,7 +98,6 @@ local ToggleButton = Create("ImageButton", ScreenGui, {
 
 MakeDraggable(ToggleButton)
 
--- Frame Principal
 local MainFrame = Create("Frame", ScreenGui, {
     Name = "MainFrame",
     Size = UDim2.new(0, 500, 0, 330),
@@ -118,7 +109,6 @@ local MainFrame = Create("Frame", ScreenGui, {
 
 MakeDraggable(MainFrame)
 
--- Símbolo SOL no Cabeçalho
 Create("ImageLabel", MainFrame, {
     Name = "HeaderIconSol",
     Size = UDim2.new(0, 22, 0, 22),
@@ -127,7 +117,6 @@ Create("ImageLabel", MainFrame, {
     Image = "rbxassetid://107617915493772"
 })
 
--- Título do Cabeçalho
 Create("TextLabel", MainFrame, {
     Name = "HeaderTitle",
     Size = UDim2.new(0, 380, 0, 24),
@@ -140,7 +129,6 @@ Create("TextLabel", MainFrame, {
     TextXAlignment = Enum.TextXAlignment.Left
 })
 
--- BOTÃO: Bloco de Notas (Parte Superior Direita)
 local NotebookButton = Create("ImageButton", MainFrame, {
     Name = "NotebookButton",
     Size = UDim2.new(0, 24, 0, 24),
@@ -169,7 +157,6 @@ NotebookButton.MouseButton1Click:Connect(function()
     end)
 end)
 
--- Botão X de Fechar
 local CloseButton = Create("ImageButton", MainFrame, {
     Name = "CloseButton",
     Size = UDim2.new(0, 22, 0, 22),
@@ -182,7 +169,6 @@ CloseButton.MouseButton1Click:Connect(function()
     ScreenGui:Destroy()
 end)
 
--- Linha Divisória Superior
 Create("Frame", MainFrame, {
     Size = UDim2.new(1, -16, 0, 1),
     Position = UDim2.new(0, 8, 0, 40),
@@ -190,7 +176,6 @@ Create("Frame", MainFrame, {
     BorderSizePixel = 0
 })
 
--- Painel Central
 local PanelContainer = Create("ScrollingFrame", MainFrame, {
     Name = "PanelContainer",
     Size = UDim2.new(1, -20, 0, 200),
@@ -204,7 +189,6 @@ local PanelContainer = Create("ScrollingFrame", MainFrame, {
     ClipsDescendants = true
 })
 
--- Imagem da Máquina de Fundo
 Create("ImageLabel", PanelContainer, {
     Name = "MachineBg",
     Size = UDim2.new(0.95, 0, 0.95, 0),
@@ -215,7 +199,6 @@ Create("ImageLabel", PanelContainer, {
     ScaleType = Enum.ScaleType.Fit
 })
 
--- Caixa de Entrada de Texto
 local CodeInputBox = Create("TextBox", PanelContainer, {
     Name = "CodeInputBox",
     Size = UDim2.new(1, -12, 1, -12),
@@ -236,7 +219,6 @@ local CodeInputBox = Create("TextBox", PanelContainer, {
     ZIndex = 2
 })
 
--- Linha Divisória Inferior
 Create("Frame", MainFrame, {
     Size = UDim2.new(1, -16, 0, 1),
     Position = UDim2.new(0, 8, 0, 252),
@@ -244,9 +226,6 @@ Create("Frame", MainFrame, {
     BorderSizePixel = 0
 })
 
--- ============================================================================
--- BOTÕES INFERIORES
--- ============================================================================
 local ButtonContainer = Create("Frame", MainFrame, {
     Name = "ButtonContainer",
     Size = UDim2.new(1, -20, 0, 60),
@@ -254,7 +233,6 @@ local ButtonContainer = Create("Frame", MainFrame, {
     BackgroundTransparency = 1
 })
 
--- 1. BOTÃO: Transformar em Execução
 local BoxTransform = Create("Frame", ButtonContainer, {
     Name = "BoxTransform",
     Size = UDim2.new(0.44, -4, 0, 40),
@@ -274,7 +252,6 @@ local BtnTransform = Create("TextButton", BoxTransform, {
     ZIndex = 2
 })
 
--- 2. BOTÃO: LIMPAR INF
 local BoxClear = Create("Frame", ButtonContainer, {
     Name = "BoxClear",
     Size = UDim2.new(0.28, -4, 0, 40),
@@ -303,7 +280,6 @@ BtnClear.MouseButton1Click:Connect(function()
     scriptExecucaoPronto = nil
 end)
 
--- 3. BOTÃO: EXECUTAR
 local BoxExect = Create("Frame", ButtonContainer, {
     Name = "BoxExect",
     Size = UDim2.new(0.28, -4, 0, 40),
@@ -322,10 +298,6 @@ local BtnExect = Create("TextButton", BoxExect, {
     TextXAlignment = Enum.TextXAlignment.Center,
     ZIndex = 2
 })
-
---------------------------------------------------------------------------------
--- LÓGICA DE VALIDAÇÃO E GERAÇÃO DE SCRIPT COMPLETO
---------------------------------------------------------------------------------
 
 local function EhLayoutValido(texto)
     if not texto or texto:gsub("%s+", "") == "" then
@@ -373,13 +345,15 @@ local TEMPO_MONTAGEM_POR_PECA = 0.5
 
 local limitePecasAtivas = 0
 local frozenPositions = {}
-local previewStarted = {} -- [remote] = true
+local previewStarted = {} -- [model] = true
+
+local targetBase = nil
 
 --------------------------------------------------------------------------------
--- FUNÇÕES AUXILIARES (PREVIEW + ORGANIZAÇÃO DE PROPS)
+-- FUNÇÕES AUXILIARES (FLUXO REAL DE MOVIMENTAÇÃO)
 --------------------------------------------------------------------------------
 
--- Coleta todos os remotes SetCurrentCFrame cujo Model pai contém o nick do player.
+-- Coleta todos os Models de prop do jogador (que contêm o remote SetCurrentCFrame).
 -- Ordena por GetDebugId() do Model pai (ordem de spawn = ordem do EstrelaLayout).
 local function getOrganizedProps()
     local rawProps = {}
@@ -396,7 +370,6 @@ local function getOrganizedProps()
         end
     end
 
-    -- Fallback: busca no workspace inteiro se não achou em WorkspaceCom
     if #rawProps < #EstrelaLayout and workspaceCom then
         for _, obj in ipairs(workspace:GetDescendants()) do
             if obj:IsA("RemoteFunction") and obj.Name == "SetCurrentCFrame" then
@@ -420,32 +393,60 @@ local function getPropEditableRemote()
     return remotes and remotes:FindFirstChild("PropEditable_Request")
 end
 
-local function beginPreview(remote)
+local function beginPreview(model)
     local req = getPropEditableRemote()
-    if not req then return false end
-    local model = remote and remote.Parent
-    if not model then return false end
-    local ok = pcall(function()
+    if not req or not model then return false end
+    return pcall(function()
         req:InvokeServer("BeginPreview", model)
     end)
-    return ok
 end
 
-local function endPreview(remote)
+local function endPreview(model)
     local req = getPropEditableRemote()
-    if not req then return false end
-    local model = remote and remote.Parent
-    if not model then return false end
-    local ok = pcall(function()
+    if not req or not model then return false end
+    return pcall(function()
         req:InvokeServer("EndPreview", model)
     end)
-    return ok
+end
+
+-- Obtém o Tool_PropMake equipado no character (o PropMaker tool).
+-- É ele que realmente move o prop via FireServer(target_base, posicao).
+local function getToolPropMake()
+    local character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+    local tool = character:FindFirstChild("PropMaker") or LocalPlayer:WaitForChild("Backpack"):FindFirstChild("PropMaker")
+    if not tool then
+        pcall(function()
+            ReplicatedStorage:WaitForChild("RE"):WaitForChild("1Too1l"):InvokeServer("PickingTools", "PropMaker")
+        end)
+        task.wait(0.1)
+        tool = character:FindFirstChild("PropMaker") or LocalPlayer:WaitForChild("Backpack"):FindFirstChild("PropMaker")
+    end
+    if tool and tool.Parent ~= character then
+        pcall(function() tool.Parent = character end)
+        task.wait(0.05)
+    end
+    return tool and tool:FindFirstChild("Tool_PropMake")
+end
+
+-- Move um prop para uma posição (Vector3) usando o fluxo real:
+-- 1) BeginPreview  2) Tool_PropMake:FireServer(base, posicao)  3) EndPreview
+local function movePropToPosition(model, posicao)
+    if not model or not posicao then return end
+    local toolPropMake = getToolPropMake()
+    if not toolPropMake then return end
+
+    beginPreview(model)
+
+    pcall(function()
+        toolPropMake:FireServer(targetBase, posicao)
+    end)
+
+    endPreview(model)
 end
 
 local function stopRobot()
-    -- Finaliza preview de todos os props antes de parar
-    for remote, _ in pairs(previewStarted) do
-        pcall(function() endPreview(remote) end)
+    for model, _ in pairs(previewStarted) do
+        pcall(function() endPreview(model) end)
     end
 
     roboAtivo = false
@@ -810,7 +811,7 @@ local function ExecutarInvokeProps()
         BtnInvokeProps.Text = "EQUIPANDO..."
         SetInvokeConcluido(false)
 
-        local target_base = workspace:FindFirstChild("Baseplate") or workspace.Terrain
+        targetBase = workspace:FindFirstChild("Baseplate") or workspace.Terrain
         local character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
         local hrp = character:FindFirstChild("HumanoidRootPart")
         if not hrp then return end
@@ -840,7 +841,7 @@ local function ExecutarInvokeProps()
 
             if toolPropMake then
                 pcall(function()
-                    toolPropMake:FireServer(target_base, spawnPoint)
+                    toolPropMake:FireServer(targetBase, spawnPoint)
                 end)
             end
 
@@ -871,7 +872,7 @@ BtnInvokeProps.MouseButton1Click:Connect(ExecutarInvokeProps)
 BtnPositivoInvoke.MouseButton1Click:Connect(ExecutarInvokeProps)
 
 --------------------------------------------------------------------------------
--- MONTAGEM DA ESTRUTURA E MOVIMENTAÇÃO SUAVE
+-- MONTAGEM DA ESTRUTURA E MOVIMENTAÇÃO (FLUXO REAL: Tool_PropMake + Preview)
 --------------------------------------------------------------------------------
 local function ExecutarConstrucao()
     if roboAtivo then
@@ -908,13 +909,25 @@ local function ExecutarConstrucao()
         local hrp = char and char:FindFirstChild("HumanoidRootPart")
         if not hrp then return end
 
-        -- Ativa BeginPreview em todos os props do layout (destrava movimento no servidor)
+        if not targetBase then
+            targetBase = workspace:FindFirstChild("Baseplate") or workspace.Terrain
+        end
+
+        -- Garante que o PropMaker tool está equipado (o FireServer só funciona equipado)
+        if not EnsurePropMakerTool() then
+            BtnConstruir.Text = "ERRO: TOOL N/A"
+            task.wait(1.5)
+            BtnConstruir.Text = "Construir Structure"
+            return
+        end
+
+        -- Ativa BeginPreview em todos os props do layout (destrava edição no servidor)
         BtnConstruir.Text = "PREVIEW..."
         for i = 1, #EstrelaLayout do
-            local remote = propRemotes[i] and propRemotes[i].remote
-            if remote then
-                beginPreview(remote)
-                previewStarted[remote] = true
+            local model = propRemotes[i] and propRemotes[i].model
+            if model then
+                beginPreview(model)
+                previewStarted[model] = true
                 task.wait(0.03)
             end
         end
@@ -946,30 +959,39 @@ local function ExecutarConstrucao()
             local rot3D = CFrame.Angles(math.rad(rotX), math.rad(rotY), math.rad(rotZ))
 
             if not roboPausado then
-                -- SEGUINDO: recalcula cada prop ativo a partir do HRP atual
                 for i = 1, limitePecasAtivas do
-                    local remote = propRemotes[i] and propRemotes[i].remote
+                    local model = propRemotes[i] and propRemotes[i].model
                     local config = EstrelaLayout[i]
 
-                    if remote and config then
+                    if model and config then
                         local finalCF = robotBaseCF * rot3D * config.CFrameToPlayer
                         frozenPositions[i] = finalCF
 
-                        pcall(function()
-                            remote:InvokeServer(finalCF)
-                        end)
+                        -- Fluxo real: Tool_PropMake:FireServer(targetBase, posicao) + Preview
+                        local toolPropMake = getToolPropMake()
+                        if toolPropMake then
+                            beginPreview(model)
+                            pcall(function()
+                                toolPropMake:FireServer(targetBase, finalCF.Position)
+                            end)
+                            endPreview(model)
+                        end
                     end
                 end
             else
-                -- PAUSADO: reenvia o último CFrame congelado
                 for i = 1, limitePecasAtivas do
-                    local remote = propRemotes[i] and propRemotes[i].remote
+                    local model = propRemotes[i] and propRemotes[i].model
                     local targetCF = frozenPositions[i]
 
-                    if remote and targetCF then
-                        pcall(function()
-                            remote:InvokeServer(targetCF)
-                        end)
+                    if model and targetCF then
+                        local toolPropMake = getToolPropMake()
+                        if toolPropMake then
+                            beginPreview(model)
+                            pcall(function()
+                                toolPropMake:FireServer(targetBase, targetCF.Position)
+                            end)
+                            endPreview(model)
+                        end
                     end
                 end
             end
@@ -1019,7 +1041,6 @@ BtnPositivoLight.MouseButton1Click:Connect(AlternarLuz)
     return string.format(templateScript, layoutText)
 end
 
--- AÇÃO DO BOTÃO "TRANSFORMAR EM EXECUÇÃO"
 BtnTransform.MouseButton1Click:Connect(function()
     local layoutDigitado = CodeInputBox.Text
 
@@ -1041,7 +1062,6 @@ BtnTransform.MouseButton1Click:Connect(function()
     else
         scriptExecucaoPronto = nil
 
-        -- MENSAGEM DE ERRO
         CodeInputBox.TextSize = 11
         CodeInputBox.TextWrapped = true
         CodeInputBox.TextXAlignment = Enum.TextXAlignment.Center
@@ -1053,13 +1073,11 @@ BtnTransform.MouseButton1Click:Connect(function()
     end
 end)
 
--- AÇÃO DO BOTÃO "EXECUTAR" (Apenas esconde a janela do Montador)
 BtnExect.MouseButton1Click:Connect(function()
     if scriptExecucaoPronto then
         local funcaoCompilada, erroDeSintaxe = loadstring(scriptExecucaoPronto)
 
         if funcaoCompilada then
-            -- 1. Executa o script compilado
             task.spawn(function()
                 local sucesso, erroDeExecucao = pcall(funcaoCompilada)
                 if sucesso then
@@ -1069,7 +1087,6 @@ BtnExect.MouseButton1Click:Connect(function()
                 end
             end)
 
-            -- 2. Recolhe/Esconde apenas a janela do montador (permite reabrir com o botão flutuante)
             MainFrame.Visible = false
         else
             warn("[EXECUTOR - ERRO DE SINTAXE]: " .. tostring(erroDeSintaxe))
@@ -1084,14 +1101,10 @@ BtnExect.MouseButton1Click:Connect(function()
     end
 end)
 
--- Evento de Toggle da Janela
 ToggleButton.MouseButton1Click:Connect(function()
     MainFrame.Visible = not MainFrame.Visible
 end)
 
---------------------------------------------------
--- [SPWN] ADAPTADOR PERSISTENTE
---------------------------------------------------
 task.spawn(function()
     local scriptId = "MontadorScript"
     local scriptConfig = {
