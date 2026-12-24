@@ -6,10 +6,8 @@ local LocalPlayer = Players.LocalPlayer
 
 local FONTE_PROJETO = Enum.Font.Arcade
 
--- Variável interna para armazenar o código pronto e protegido
 local scriptExecucaoPronto = nil
 
--- Função Auxiliar para Criação de Elementos
 local function Create(className, parent, properties, cornerRadius, strokeProps)
     local obj = Instance.new(className)
     for k, v in pairs(properties) do obj[k] = v end
@@ -27,7 +25,6 @@ local function Create(className, parent, properties, cornerRadius, strokeProps)
     return obj
 end
 
--- Sistema de Arrasto Robusto
 local function MakeDraggable(guiObj)
     local dragging = false
     local dragInput = nil
@@ -67,7 +64,6 @@ local function MakeDraggable(guiObj)
     end)
 end
 
--- ScreenGui Principal
 local ScreenGui = Create("ScreenGui", LocalPlayer:WaitForChild("PlayerGui"), {
     Name = "MontadorStructures_UI",
     ResetOnSpawn = false,
@@ -964,7 +960,9 @@ BtnGiveLight.MouseButton1Click:Connect(AlternarLuz)
 BtnPositivoLight.MouseButton1Click:Connect(AlternarLuz)
 ]=]
 
-    return templateScript:gsub("__LAYOUT__", function() return layoutText end)
+    local layoutEscapado = layoutText:gsub("%%", "%%%%")
+    local resultado = templateScript:gsub("__LAYOUT__", function() return layoutEscapado end)
+    return resultado
 end
 
 -- AÇÃO DO BOTÃO "TRANSFORMAR EM EXECUÇÃO"
