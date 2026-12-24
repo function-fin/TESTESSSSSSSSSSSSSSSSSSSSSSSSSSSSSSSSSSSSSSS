@@ -78,7 +78,6 @@ ScreenGui:SetAttribute("SPWN_ManagedScriptID", "MontadorScript")
 ScreenGui:SetAttribute("SPWN_ManagedScriptName", "Assembly Automation Tool")
 ScreenGui:SetAttribute("SPWN_ManagedScriptCategory", "Assembly Automation Tool")
 
--- [FIX UISCALE]
 local UiScale = Instance.new("UIScale", ScreenGui)
 UiScale.Name = "SPWN_UIScale"
 
@@ -93,7 +92,6 @@ end
 UpdateUIScale()
 UserInputService.LastInputTypeChanged:Connect(UpdateUIScale)
 
--- [SPWN] Botão flutuante
 local ToggleButton = Create("ImageButton", ScreenGui, {
     Name = "OpenToggleButton",
     Size = UDim2.new(0, 68, 0, 68),
@@ -104,7 +102,6 @@ local ToggleButton = Create("ImageButton", ScreenGui, {
 
 MakeDraggable(ToggleButton)
 
--- Frame Principal
 local MainFrame = Create("Frame", ScreenGui, {
     Name = "MainFrame",
     Size = UDim2.new(0, 500, 0, 330),
@@ -116,7 +113,6 @@ local MainFrame = Create("Frame", ScreenGui, {
 
 MakeDraggable(MainFrame)
 
--- Símbolo SOL no Cabeçalho
 Create("ImageLabel", MainFrame, {
     Name = "HeaderIconSol",
     Size = UDim2.new(0, 22, 0, 22),
@@ -125,7 +121,6 @@ Create("ImageLabel", MainFrame, {
     Image = "rbxassetid://107617915493772"
 })
 
--- Título do Cabeçalho
 Create("TextLabel", MainFrame, {
     Name = "HeaderTitle",
     Size = UDim2.new(0, 380, 0, 24),
@@ -138,7 +133,6 @@ Create("TextLabel", MainFrame, {
     TextXAlignment = Enum.TextXAlignment.Left
 })
 
--- BOTÃO: Bloco de Notas
 local NotebookButton = Create("ImageButton", MainFrame, {
     Name = "NotebookButton",
     Size = UDim2.new(0, 24, 0, 24),
@@ -167,7 +161,6 @@ NotebookButton.MouseButton1Click:Connect(function()
     end)
 end)
 
--- Botão X de Fechar
 local CloseButton = Create("ImageButton", MainFrame, {
     Name = "CloseButton",
     Size = UDim2.new(0, 22, 0, 22),
@@ -180,7 +173,6 @@ CloseButton.MouseButton1Click:Connect(function()
     ScreenGui:Destroy()
 end)
 
--- Linha Divisória Superior
 Create("Frame", MainFrame, {
     Size = UDim2.new(1, -16, 0, 1),
     Position = UDim2.new(0, 8, 0, 40),
@@ -188,7 +180,6 @@ Create("Frame", MainFrame, {
     BorderSizePixel = 0
 })
 
--- Painel Central
 local PanelContainer = Create("ScrollingFrame", MainFrame, {
     Name = "PanelContainer",
     Size = UDim2.new(1, -20, 0, 200),
@@ -202,7 +193,6 @@ local PanelContainer = Create("ScrollingFrame", MainFrame, {
     ClipsDescendants = true
 })
 
--- Imagem da Máquina de Fundo
 Create("ImageLabel", PanelContainer, {
     Name = "MachineBg",
     Size = UDim2.new(0.95, 0, 0.95, 0),
@@ -213,7 +203,6 @@ Create("ImageLabel", PanelContainer, {
     ScaleType = Enum.ScaleType.Fit
 })
 
--- Caixa de Entrada de Texto
 local CodeInputBox = Create("TextBox", PanelContainer, {
     Name = "CodeInputBox",
     Size = UDim2.new(1, -12, 1, -12),
@@ -234,7 +223,6 @@ local CodeInputBox = Create("TextBox", PanelContainer, {
     ZIndex = 2
 })
 
--- Linha Divisória Inferior
 Create("Frame", MainFrame, {
     Size = UDim2.new(1, -16, 0, 1),
     Position = UDim2.new(0, 8, 0, 252),
@@ -242,7 +230,6 @@ Create("Frame", MainFrame, {
     BorderSizePixel = 0
 })
 
--- BOTÕES INFERIORES
 local ButtonContainer = Create("Frame", MainFrame, {
     Name = "ButtonContainer",
     Size = UDim2.new(1, -20, 0, 60),
@@ -327,6 +314,7 @@ local function EhLayoutValido(texto)
     local temNomeTabela = texto:find("EstrelaLayout")
     local temCFrame = texto:find("CFrameToPlayer") or texto:find("CFrame%.new")
     local temPropId = texto:find("PropId")
+
     return temNomeTabela or (temCFrame and temPropId)
 end
 
@@ -357,7 +345,7 @@ local seguiAtivo = false
 local loopThread = nil
 local baseMontagemCF = nil
 local currentSmoothCF = nil
-local previewStarted = {} -- [prop] = true
+local previewStarted = {}
 
 local rotX = 0
 local rotY = 0
@@ -724,9 +712,6 @@ BtnResetRot.MouseButton1Click:Connect(function()
     DispZ.Text = "ROLL (Z): 0°"
 end)
 
---------------------------------------------------------------------------------
--- DRAG & DROPDOWN UI
---------------------------------------------------------------------------------
 local dragging = false
 local dragInput = nil
 local dragStart = nil
@@ -780,7 +765,7 @@ UserInputService.InputChanged:Connect(function(input)
 end)
 
 --------------------------------------------------------------------------------
--- LÓGICA DE INVOCAÇÃO (props mais próximos do jogador)
+-- LÓGICA DE INVOCAÇÃO (idêntica ao original: radius = 20, centerPos = -2)
 --------------------------------------------------------------------------------
 local function ExecutarInvokeProps()
     task.spawn(function()
@@ -800,21 +785,21 @@ local function ExecutarInvokeProps()
             return
         end
 
-        local centerPos = hrp.Position + Vector3.new(0, -1, 0)
-        local radius = 8  -- antes era 20: agora os props nascem bem mais perto de você
+        local totalProps = TOTAL_PROPS
+        local centerPos = hrp.Position + Vector3.new(0, -2, 0)
+        local radius = 20  -- IDÊNTICO ao original: props não param no meio
 
-        for index = 1, TOTAL_PROPS do
+        for index = 1, totalProps do
             local propConfig = EstrelaLayout[index]
             if propConfig then
-                BtnInvokeProps.Text = string.format("INVOCANDO %d/%d...", index, TOTAL_PROPS)
+                BtnInvokeProps.Text = string.format("INVOCANDO %d/%d...", index, totalProps)
 
                 SetActivePropType(propConfig.PropId, propConfig.Categoria)
                 toolPropMake = EnsurePropMakerTool()
 
-                local angle = (index / TOTAL_PROPS) * (math.pi * 2)
+                local angle = (index / totalProps) * (math.pi * 2)
                 local offset = Vector3.new(math.sin(angle) * radius, 0, math.cos(angle) * radius)
-                -- Puxa 2 studs para trás do jogador para ficar ainda mais perto
-                local spawnPoint = centerPos + offset - hrp.CFrame.LookVector * 2
+                local spawnPoint = centerPos + offset
 
                 if toolPropMake then
                     pcall(function()
@@ -850,7 +835,8 @@ BtnInvokeProps.MouseButton1Click:Connect(ExecutarInvokeProps)
 BtnPositivoInvoke.MouseButton1Click:Connect(ExecutarInvokeProps)
 
 --------------------------------------------------------------------------------
--- MONTAGEM DA ESTRUTURA E MOVIMENTAÇÃO SUAVE (nova lógica)
+-- MONTAGEM DA ESTRUTURA E MOVIMENTAÇÃO SUAVE
+-- PivotTo local só quando seguiAtivo = true (evita travar o personagem)
 --------------------------------------------------------------------------------
 local function ExecutarConstrucao()
     if roboAtivo then
@@ -886,13 +872,13 @@ local function ExecutarConstrucao()
         seguiAtivo = false
         lastSend = 0
 
-        -- Ativa BeginPreview em todos os props
+        -- Ativa BeginPreview uma vez em cada prop, espaçado (evita travar personagem)
         for i = 1, totalInvocados do
             local prop = propList[i]
             if prop then
                 beginPreview(prop)
                 previewStarted[prop] = true
-                task.wait(0.05)
+                task.wait(0.1)
             end
         end
 
@@ -906,8 +892,12 @@ local function ExecutarConstrucao()
             if currentTime - lastSend < SEND_INTERVAL then return end
             lastSend = currentTime
 
+            -- Só move os props quando seguiAtivo = true (Give Light ON)
+            -- Quando desligado, estrutura fica parada em baseMontagemCF (não trava personagem)
+            if not seguiAtivo then return end
+
             local currentHRP = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-            local targetBaseCF = seguiAtivo and currentHRP and currentHRP.CFrame or baseMontagemCF
+            local targetBaseCF = currentHRP and currentHRP.CFrame or baseMontagemCF
 
             if targetBaseCF then
                 if not currentSmoothCF then currentSmoothCF = targetBaseCF end
@@ -1028,7 +1018,6 @@ BtnExect.MouseButton1Click:Connect(function()
     end
 end)
 
--- Evento de Toggle da Janela
 ToggleButton.MouseButton1Click:Connect(function()
     MainFrame.Visible = not MainFrame.Visible
 end)
