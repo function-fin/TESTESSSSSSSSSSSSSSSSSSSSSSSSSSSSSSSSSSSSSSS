@@ -1,6 +1,5 @@
 -- | Assembly automation tool | SPWN PROJECT BETA PROP - UI Atualizada |
--- | Sistema de montagem portado do montador funcional (snapshot + confirmação sequencial) |
--- | COR: aplicada após BeginPreview (replicada para todos os jogadores) |
+-- | COR: PropEditable_Request("ChangePropColor", prop, Color3) após BeginPreview |
 
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
@@ -8,10 +7,8 @@ local LocalPlayer = Players.LocalPlayer
 
 local FONTE_PROJETO = Enum.Font.Arcade
 
--- Variável interna para armazenar o código pronto e protegido
 local scriptExecucaoPronto = nil
 
--- Função Auxiliar para Criação de Elementos
 local function Create(className, parent, properties, cornerRadius, strokeProps)
     local obj = Instance.new(className)
     for k, v in pairs(properties) do obj[k] = v end
@@ -29,7 +26,6 @@ local function Create(className, parent, properties, cornerRadius, strokeProps)
     return obj
 end
 
--- Sistema de Arrasto Robusto
 local function MakeDraggable(guiObj)
     local dragging = false
     local dragInput = nil
@@ -69,19 +65,16 @@ local function MakeDraggable(guiObj)
     end)
 end
 
--- ScreenGui Principal
 local ScreenGui = Create("ScreenGui", LocalPlayer:WaitForChild("PlayerGui"), {
     Name = "MontadorStructures_UI",
     ResetOnSpawn = false,
     ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 })
 
--- [SPWN] Atributos de identificação persistente
 ScreenGui:SetAttribute("SPWN_ManagedScriptID", "MontadorScript")
 ScreenGui:SetAttribute("SPWN_ManagedScriptName", "Assembly Automation Tool")
 ScreenGui:SetAttribute("SPWN_ManagedScriptCategory", "Assembly Automation Tool")
 
--- [FIX UISCALE] Aumenta a UI no PC (1.9x) e mantém padrão no mobile (1.0x)
 local UiScale = Instance.new("UIScale", ScreenGui)
 UiScale.Name = "SPWN_UIScale"
 
@@ -96,7 +89,6 @@ end
 UpdateUIScale()
 UserInputService.LastInputTypeChanged:Connect(UpdateUIScale)
 
--- [SPWN] Botão flutuante renomeado para OpenToggleButton
 local ToggleButton = Create("ImageButton", ScreenGui, {
     Name = "OpenToggleButton",
     Size = UDim2.new(0, 68, 0, 68),
@@ -107,7 +99,6 @@ local ToggleButton = Create("ImageButton", ScreenGui, {
 
 MakeDraggable(ToggleButton)
 
--- Frame Principal
 local MainFrame = Create("Frame", ScreenGui, {
     Name = "MainFrame",
     Size = UDim2.new(0, 500, 0, 330),
@@ -310,7 +301,7 @@ local BtnExect = Create("TextButton", BoxExect, {
 })
 
 --------------------------------------------------------------------------------
--- VALIDAÇÃO (só confirma; não reconstrói)
+-- VALIDAÇÃO
 --------------------------------------------------------------------------------
 local function ValidarLayout(texto)
     if not texto or texto:gsub("%s+", "") == "" then
@@ -404,7 +395,7 @@ local currentSmoothCF = nil
 
 local previewStarted = {}
 local matchedProps = {}
-local corAplicada = {}   -- [index] = true quando a cor já foi replicada
+local corAplicada = {}
 
 --------------------------------------------------------------------------------
 -- PREVIEW / MOVIMENTO
@@ -522,6 +513,7 @@ local function EnsurePropMakerTool()
     return tool and tool:WaitForChild("Tool_PropMake", 4)
 end
 
+-- CORREÇÃO: usa PropEditable_Request("ChangePropColor", prop, Color3)
 local function AplicarCorProp(propModel, color3Value)
     if not propModel or not color3Value then return end
 
@@ -532,28 +524,23 @@ local function AplicarCorProp(propModel, color3Value)
         end
     end
 
-    local colorString = string.format("%f, %f, %f", color3Value.R, color3Value.G, color3Value.B)
-    local reFolder = ReplicatedStorage:FindFirstChild("RE")
-
-    -- Remote dentro do Model do prop
-    local changeColorRF = propModel:FindFirstChild("ChangePropColor") or propModel:FindFirstChild("SetPropColor")
-    if changeColorRF and changeColorRF:IsA("RemoteFunction") then
-        pcall(function() changeColorRF:InvokeServer(colorString) end)
-        pcall(function() changeColorRF:InvokeServer(color3Value) end)
+    -- Remote oficial: PropEditable_Request -> "ChangePropColor", prop, Color3
+    local req = getPropEditableRemote()
+    if req then
+        pcall(function()
+            req:InvokeServer("ChangePropColor", propModel, color3Value)
+        end)
     end
 
-    -- Remote global no RE
-    if reFolder then
-        local editRemote = reFolder:FindFirstChild("PickerEditProp") or reFolder:FindFirstChild("1Edit1Prop")
-        if editRemote then
-            if editRemote:IsA("RemoteFunction") then
-                pcall(function() editRemote:InvokeServer(propModel, "Color", color3Value) end)
-                pcall(function() editRemote:InvokeServer(propModel, "Color", colorString) end)
-            elseif editRemote:IsA("RemoteEvent") then
-                pcall(function() editRemote:FireServer(propModel, "Color", color3Value) end)
-                pcall(function() editRemote:FireServer(propModel, "Color", colorString) end)
-            end
-        end
+    -- Fallback extra: PropColorPicker.SetColor(Color3, false)
+    local gui = LocalPlayer:FindFirstChild("PlayerGui")
+    local handler = gui and gui:FindFirstChild("NoResetGUIHandler")
+    local picker = handler and handler:FindFirstChild("PropColorPicker")
+    local setColor = picker and picker:FindFirstChild("SetColor")
+    if setColor and setColor:IsA("RemoteEvent") then
+        pcall(function()
+            setColor:FireServer(color3Value, false)
+        end)
     end
 end
 
@@ -882,8 +869,7 @@ local function ExecutarInvokeProps()
                 existingSet[novoProp] = true
                 matchedProps[index] = novoProp
 
-                -- Fallback visual imediato (só cliente; a cor replicada
-                -- será aplicada no Construir, após BeginPreview)
+                -- Fallback visual imediato (cliente)
                 if propConfig.Color then
                     for _, d in ipairs(novoProp:GetDescendants()) do
                         if d:IsA("BasePart") then
@@ -952,8 +938,7 @@ local function ExecutarConstrucao()
         local hrp = char and char:FindFirstChild("HumanoidRootPart")
         if not hrp then return end
 
-        -- BeginPreview + COR (agora o prop está em modo editável,
-        -- então o servidor aceita e replica a cor para todos)
+        -- BeginPreview + COR (prop em modo editável -> servidor aceita e replica)
         for i = 1, #EstrelaLayout do
             local prop = matchedProps[i]
             local config = EstrelaLayout[i]
