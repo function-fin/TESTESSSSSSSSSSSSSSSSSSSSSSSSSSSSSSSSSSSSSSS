@@ -1,5 +1,6 @@
 -- | Assembly automation tool | SPWN PROJECT BETA PROP - UI Atualizada |
 -- | Sistema de montagem portado do montador funcional (snapshot + confirmação sequencial) |
+-- | COR: aplicada após BeginPreview (replicada para todos os jogadores) |
 
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
@@ -366,9 +367,8 @@ local function ValidarLayout(texto)
 end
 
 --------------------------------------------------------------------------------
--- TEMPLATE DO SCRIPT DE EXECUÇÃO (sistema funcional do montador original)
+-- TEMPLATE DO SCRIPT DE EXECUÇÃO
 --------------------------------------------------------------------------------
--- Marcador __LAYOUT__ é substituído por gsub (evita problema de % no layout)
 local TEMPLATE_EXECUCAO = [==[
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
@@ -397,13 +397,14 @@ local rotX, rotY, rotZ = 0, 0, 0
 
 local SEND_INTERVAL = 1 / 60
 local lastSend = 0
-local TEMPO_SPAWN_PROP = 0.65   -- respiro entre props
-local TEMPO_ESPERA_MAX = 2.0    -- tempo máximo aguardando o prop aparecer
+local TEMPO_SPAWN_PROP = 0.65
+local TEMPO_ESPERA_MAX = 2.0
 
 local currentSmoothCF = nil
 
 local previewStarted = {}
-local matchedProps = {}   -- [index] = Model
+local matchedProps = {}
+local corAplicada = {}   -- [index] = true quando a cor já foi replicada
 
 --------------------------------------------------------------------------------
 -- PREVIEW / MOVIMENTO
@@ -432,7 +433,7 @@ local function setPropCFrameRemote(prop, targetCF)
 end
 
 --------------------------------------------------------------------------------
--- CAPTURA DOS PROPS (WorkspaceCom -> fallback workspace)
+-- CAPTURA DOS PROPS
 --------------------------------------------------------------------------------
 local function getAllPlayerProps()
     local rawProps = {}
@@ -524,6 +525,7 @@ end
 local function AplicarCorProp(propModel, color3Value)
     if not propModel or not color3Value then return end
 
+    -- Fallback visual imediato (cliente)
     for _, d in ipairs(propModel:GetDescendants()) do
         if d:IsA("BasePart") then
             d.Color = color3Value
@@ -533,12 +535,14 @@ local function AplicarCorProp(propModel, color3Value)
     local colorString = string.format("%f, %f, %f", color3Value.R, color3Value.G, color3Value.B)
     local reFolder = ReplicatedStorage:FindFirstChild("RE")
 
+    -- Remote dentro do Model do prop
     local changeColorRF = propModel:FindFirstChild("ChangePropColor") or propModel:FindFirstChild("SetPropColor")
     if changeColorRF and changeColorRF:IsA("RemoteFunction") then
         pcall(function() changeColorRF:InvokeServer(colorString) end)
         pcall(function() changeColorRF:InvokeServer(color3Value) end)
     end
 
+    -- Remote global no RE
     if reFolder then
         local editRemote = reFolder:FindFirstChild("PickerEditProp") or reFolder:FindFirstChild("1Edit1Prop")
         if editRemote then
@@ -816,7 +820,7 @@ UserInputService.InputChanged:Connect(function(input)
 end)
 
 --------------------------------------------------------------------------------
--- INVOCAÇÃO SEQUENCIAL (snapshot + confirmação do novo prop)
+-- INVOCAÇÃO SEQUENCIAL
 --------------------------------------------------------------------------------
 local function ExecutarInvokeProps()
     task.spawn(function()
@@ -878,9 +882,16 @@ local function ExecutarInvokeProps()
                 existingSet[novoProp] = true
                 matchedProps[index] = novoProp
 
+                -- Fallback visual imediato (só cliente; a cor replicada
+                -- será aplicada no Construir, após BeginPreview)
                 if propConfig.Color then
-                    AplicarCorProp(novoProp, propConfig.Color)
+                    for _, d in ipairs(novoProp:GetDescendants()) do
+                        if d:IsA("BasePart") then
+                            d.Color = propConfig.Color
+                        end
+                    end
                 end
+
                 BtnInvokeProps.Text = string.format("INVOCADO %d/%d ✓", index, totalProps)
             else
                 warn(string.format("Prop %d (%s) não apareceu em %.1fs", index, propConfig.PropId, TEMPO_ESPERA_MAX))
@@ -899,7 +910,7 @@ BtnInvokeProps.MouseButton1Click:Connect(ExecutarInvokeProps)
 BtnPositivoInvoke.MouseButton1Click:Connect(ExecutarInvokeProps)
 
 --------------------------------------------------------------------------------
--- CONSTRUÇÃO (lerp + rotação 3D + toggle de seguir)
+-- CONSTRUÇÃO (lerp + rotação 3D + COR após BeginPreview)
 --------------------------------------------------------------------------------
 local function ExecutarConstrucao()
     if roboAtivo then
@@ -941,12 +952,21 @@ local function ExecutarConstrucao()
         local hrp = char and char:FindFirstChild("HumanoidRootPart")
         if not hrp then return end
 
+        -- BeginPreview + COR (agora o prop está em modo editável,
+        -- então o servidor aceita e replica a cor para todos)
         for i = 1, #EstrelaLayout do
             local prop = matchedProps[i]
+            local config = EstrelaLayout[i]
             if prop and not previewStarted[prop] then
                 beginPreview(prop)
                 previewStarted[prop] = true
                 task.wait(0.05)
+
+                if config and config.Color and not corAplicada[i] then
+                    AplicarCorProp(prop, config.Color)
+                    corAplicada[i] = true
+                    task.wait(0.05)
+                end
             end
         end
 
@@ -1024,7 +1044,7 @@ BtnPositivoLight.MouseButton1Click:Connect(AlternarLuz)
 ]==]
 
 --------------------------------------------------------------------------------
--- COMPILAÇÃO (insere o texto ORIGINAL, sem re-serializar)
+-- COMPILAÇÃO
 --------------------------------------------------------------------------------
 local function GerarScriptExecucaoCompleto(layoutText)
     local layoutCode
