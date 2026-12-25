@@ -309,27 +309,21 @@ local BtnExect = Create("TextButton", BoxExect, {
 })
 
 --------------------------------------------------------------------------------
--- VALIDAÇÃO REAL DO LAYOUT (sandbox com loadstring)
+-- VALIDAÇÃO (só confirma; não reconstrói)
 --------------------------------------------------------------------------------
--- Aceita tanto "local EstrelaLayout = { ... }" quanto só "{ ... }"
--- Retorna: layoutTable (tabela Lua), erro (string ou nil)
 local function ValidarLayout(texto)
     if not texto or texto:gsub("%s+", "") == "" then
-        return nil, "Texto vazio."
+        return false, "Texto vazio."
     end
 
-    local candidatos = {}
-
-    -- Candidato 1: o texto como está (caso já declare EstrelaLayout)
-    table.insert(candidatos, texto .. "\nreturn EstrelaLayout")
-
-    -- Candidato 2: embrulhar como tabela (caso seja só { ... })
-    table.insert(candidatos, "local EstrelaLayout = " .. texto .. "\nreturn EstrelaLayout")
+    local candidatos = {
+        texto .. "\nreturn EstrelaLayout",
+        "local EstrelaLayout = " .. texto .. "\nreturn EstrelaLayout",
+    }
 
     for _, codigo in ipairs(candidatos) do
         local fn, err = loadstring(codigo, "=layout_sandbox")
         if fn then
-            -- Ambiente isolado: só permite CFrame, Color3, Vector3, math
             local env = setmetatable({
                 CFrame = CFrame,
                 Color3 = Color3,
@@ -344,12 +338,11 @@ local function ValidarLayout(texto)
             }, { __index = function() return nil end })
 
             local ok, result = pcall(function()
-                setfenv(fn, env)
+                if setfenv then setfenv(fn, env) end
                 return fn()
             end)
 
             if ok and type(result) == "table" then
-                -- Verifica se é uma tabela indexada com campos mínimos
                 local count = 0
                 local valido = true
                 for i, entry in pairs(result) do
@@ -363,13 +356,13 @@ local function ValidarLayout(texto)
                     end
                 end
                 if valido and count > 0 then
-                    return result, nil
+                    return true, nil
                 end
             end
         end
     end
 
-    return nil, "Layout inválido: precisa ser uma tabela indexada de { PropId, CFrameToPlayer, [Categoria], [Color] }."
+    return false, "Layout inválido: precisa ser uma tabela indexada de { PropId, CFrameToPlayer, [Categoria], [Color] }."
 end
 
 --------------------------------------------------------------------------------
@@ -531,7 +524,6 @@ end
 local function AplicarCorProp(propModel, color3Value)
     if not propModel or not color3Value then return end
 
-    -- Fallback visual imediato
     for _, d in ipairs(propModel:GetDescendants()) do
         if d:IsA("BasePart") then
             d.Color = color3Value
@@ -848,7 +840,6 @@ local function ExecutarInvokeProps()
         local centerPos = hrp.Position + Vector3.new(0, -2, 0)
         local radius = 20
 
-        -- Snapshot inicial: tudo que já existe NÃO conta como novo
         local existingSet = {}
         for _, p in ipairs(getAllPlayerProps()) do
             existingSet[p] = true
@@ -869,7 +860,6 @@ local function ExecutarInvokeProps()
                 pcall(function() toolPropMake:FireServer(target_base, spawnPoint) end)
             end
 
-            -- Aguarda o prop aparecer (confirmação sequencial)
             local novoProp = nil
             local timeout = 0
             repeat
@@ -1034,42 +1024,16 @@ BtnPositivoLight.MouseButton1Click:Connect(AlternarLuz)
 ]==]
 
 --------------------------------------------------------------------------------
--- COMPILAÇÃO (gsub com função evita problema de % no layout)
+-- COMPILAÇÃO (insere o texto ORIGINAL, sem re-serializar)
 --------------------------------------------------------------------------------
-local function GerarScriptExecucaoCompleto(layoutText, layoutTable)
-    -- Serializa o layout de volta para Lua (para garantir consistência)
-    local function serialize(val, indent)
-        indent = indent or ""
-        local t = type(val)
-        if t == "number" or t == "boolean" then
-            return tostring(val)
-        elseif t == "string" then
-            return string.format("%q", val)
-        elseif t == "table" then
-            local parts = {}
-            for k, v in pairs(val) do
-                local key
-                if type(k) == "number" then
-                    key = "[" .. tostring(k) .. "]"
-                else
-                    key = "[" .. string.format("%q", k) .. "]"
-                end
-                table.insert(parts, indent .. "    " .. key .. " = " .. serialize(v, indent .. "    "))
-            end
-            return "{\n" .. table.concat(parts, ",\n") .. "\n" .. indent .. "}"
-        else
-            return "nil"
-        end
-    end
-
+local function GerarScriptExecucaoCompleto(layoutText)
     local layoutCode
-    if layoutTable then
-        layoutCode = "local EstrelaLayout = " .. serialize(layoutTable)
-    else
+    if layoutText:find("EstrelaLayout") then
         layoutCode = layoutText
+    else
+        layoutCode = "local EstrelaLayout = " .. layoutText
     end
 
-    -- gsub com função: substitui __LAYOUT__ sem interpretar % no texto
     local final = TEMPLATE_EXECUCAO:gsub("__LAYOUT__", function()
         return layoutCode
     end)
@@ -1082,10 +1046,10 @@ end
 --------------------------------------------------------------------------------
 BtnTransform.MouseButton1Click:Connect(function()
     local layoutDigitado = CodeInputBox.Text
-    local layoutTable, erro = ValidarLayout(layoutDigitado)
+    local valido, erro = ValidarLayout(layoutDigitado)
 
-    if layoutTable then
-        scriptExecucaoPronto = GerarScriptExecucaoCompleto(layoutDigitado, layoutTable)
+    if valido then
+        scriptExecucaoPronto = GerarScriptExecucaoCompleto(layoutDigitado)
 
         CodeInputBox.TextSize = 10
         CodeInputBox.TextWrapped = true
