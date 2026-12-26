@@ -43,7 +43,7 @@ local function launchLoaderAndScripts()
 	screenGui.Name = "SyllasLoaderProtectionGui"
 	screenGui.ResetOnSpawn = false
 	screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	screenGui.DisplayOrder = 999
+	screenGui.DisplayOrder = 998
 	screenGui.IgnoreGuiInset = false
 	screenGui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	attachGui(screenGui)
@@ -85,7 +85,7 @@ local function launchLoaderAndScripts()
 	textConstraint.MaxTextSize = 28
 	textConstraint.MinTextSize = 10
 	textConstraint.Parent = titleLabel
-
+	
 	for _, url in ipairs(remoteScripts) do
 		task.spawn(function()
 			local ran, err = pcall(function()
@@ -156,34 +156,32 @@ task.spawn(function()
 	local infoI = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 	local infoD = TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 
-	TweenService:Create(IntroBackground, infoI, { BackgroundTransparency = 0.25 }):Play()
-	TweenService:Create(IconImage, infoI, { ImageTransparency = 0 }):Play()
-
-	local moveIn = TweenService:Create(IconImage, infoE, {
+	TweenService:Create(IconImage, infoE, {
 		Position = UDim2.new(0.5, 0, 0.5, 0),
+		ImageTransparency = 0,
+		Rotation = 720,
+	}):Play()
+	TweenService:Create(IntroBackground, infoB, { BackgroundTransparency = 0.15 }):Play()
+
+	task.wait(1.2)
+
+	local fix = TweenService:Create(IconImage, infoI, {
+		Size = UDim2.new(0, 260, 0, 260),
 		Rotation = 0,
 	})
-	moveIn:Play()
-	moveIn.Completed:Wait()
+	fix:Play()
+	fix.Completed:Wait()
 
-	local spinTween = TweenService:Create(IconImage, infoB, {
-		Rotation = 360,
-	})
-	spinTween:Play()
-	spinTween.Completed:Wait()
+	task.wait(1.5)
 
-	local iconOut = TweenService:Create(IconImage, infoD, {
-		Position = UDim2.new(1.25, 0, -0.25, 0),
-		Rotation = 540,
+	TweenService:Create(IntroBackground, infoD, { BackgroundTransparency = 1 }):Play()
+	local dissipate = TweenService:Create(IconImage, infoD, {
+		Size = UDim2.new(0, 400, 0, 400),
 		ImageTransparency = 1,
 	})
-	local bgOut = TweenService:Create(IntroBackground, infoD, {
-		BackgroundTransparency = 1,
-	})
-	iconOut:Play()
-	bgOut:Play()
-	iconOut.Completed:Wait()
+	dissipate:Play()
 
+	dissipate.Completed:Wait()
 	if IntroGui and IntroGui.Parent then
 		IntroGui:Destroy()
 	end
